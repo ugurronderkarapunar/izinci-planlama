@@ -35,6 +35,7 @@ table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--li
 .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end}label{display:grid;gap:4px;font-size:12px;color:var(--mut)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 .aday{margin-bottom:10px}
+.nk{margin-top:8px}.nk summary{cursor:pointer;text-decoration:underline}.nk select{margin:6px 0;max-width:100%}
 .kutular{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px}label.kutu{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--ink)}
 .otog{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:4px 20px}.oto{margin:6px 0}.otob{display:flex;justify-content:space-between;gap:8px}.cubuk{height:8px;background:var(--soft);border:1px solid var(--line);border-radius:99px;overflow:hidden;margin:3px 0}.cubuk i{display:block;height:100%;background:var(--ok)}
 .kim{margin-bottom:8px}
@@ -137,6 +138,25 @@ function engel(p,n){
  if(Object.entries(ATA[n.d]||{}).some(([id,a])=>id!==n.id&&a.kisi===p.ad))return 'başka gemide';
  return ''}
 function nedenYok(n){const c={};IZN.filter(p=>p.unvan===n.unvan).forEach(p=>{const e=engel(p,n);if(e)c[e]=(c[e]||0)+1});return Object.entries(c).map(([k,v])=>v+' '+k).join(', ')}
+// ---- "neden önerilmiyor?": engel() sonucunu ayrıntısıyla yazar ----
+let NK={};
+function nedenDetay(p,n){const e=engel(p,n);if(!e)return '';const ad=esle(n.d,p.ad);
+ if(e==='takaslı')return 'o gün '+ad+' ile takaslı';
+ if(e==='ünvan uymuyor')return 'ünvanı '+(p.unvan||'seçilmemiş')+', görev '+n.unvan+' istiyor';
+ if(e==='gemiye çıkamaz')return 'gemiye çıkamaz: '+TIP[p.tip];
+ if(e==='evrakı bitmiş')return 'evrakı '+tr(p.evrak)+' tarihinde bitmiş';
+ if(e==='izinli'){const z=izinKaydi(ad,n.d);return z?'izinli ('+z.neden+', '+tr(z.a)+' – '+tr(z.b)+')':'o güne elle izin yazılmış'}
+ if(e==='başka gemide'){const a=atanan(p.ad,n.d);return 'o gün zaten '+a.gemi+' '+AD[a.v].toLocaleLowerCase('tr')+' görevine atanmış'}
+ if(e==='vardiyası uymuyor'){const k=durum(p,n.d),g=p.ov[n.d]?'o güne elle «'+p.ov[n.d]+'» yazılmış':p.tip==='dongu'?'o gün döngüde '+VARD[cyc(p.pos,n.d)].toLocaleLowerCase('tr')+' günü':k==='hi'?'o gün hafta izni':k==='tatil'?'o gün resmi tatil':p.tip==='gunduz'?'sadece gündüz çalışıyor':TIP[p.tip];
+  return 'vardiyası uymuyor: '+g+', görev '+n.v.toLocaleLowerCase('tr')+' vardiyası'}
+ return e+' (Personel sekmesindeki kişiye özel kural)'}
+const nkSec=k=>`<select data-nk="${esc(k)}" aria-label="Kişi seç"><option value="">Kişi seç</option>${[['İzinciler',IZN.map(p=>p.ad)],['Sabit personel',SAB.filter(x=>x.ad).map(x=>x.ad)]].map(([g,l])=>`<optgroup label="${g}">${opts(l.sort((a,b)=>a.localeCompare(b,'tr')),NK[k])}</optgroup>`).join('')}</select>`;
+const nkKutu=(k,ic)=>`<details class="nk" ${NK[k]?'open':''}><summary>Aradığın kişi listede yok mu?</summary>${nkSec(k)}${NK[k]?ic(NK[k]):''}</details>`;
+const sabitNot=ad=>{const x=SAB.find(s=>s.ad===ad);return `<p class="bad">${esc(ad)} sabit personel (${esc(x?x.gemi:'?')}). Yerine gitme görevine yalnız izinciler atanır.</p>`};
+function nedenKutu(n,lim){return nkKutu(n.id,ad=>{const p=IZN.find(x=>x.ad===ad);if(!p)return sabitNot(ad);
+ const e=nedenDetay(p,n);if(e)return `<p class="bad">✗ ${esc(ad)} önerilmiyor: ${esc(e)}.</p>`;
+ const A=adaylar(n),i=A.findIndex(x=>x.ad===ad);
+ return `<p class="atandi">✓ ${esc(ad)} uygun. Sıralamada ${i+1}. (üstte ilk ${lim} kişi gösterilir).</p><div class="aday"><button data-act="sec" data-k="${esc(n.id)}" data-ad="${esc(ad)}">${esc(ad)} ata</button>${gerekce(A[i],n,i,A)}</div>`})}
 const gecerliIds=d=>{const b=BOS;BOS=true;const L=ihtiyac(d);BOS=b;return L};
 function hatalilar(d){const L=Object.fromEntries(gecerliIds(d).map(n=>[n.id,n]));const gor=new Set();
  return Object.entries(ATA[d]||{}).map(([id,a])=>{const n=L[id];let e=!n?'bu göreve artık gerek yok':engel(IZN.find(p=>p.ad===a.kisi),n);
@@ -163,7 +183,7 @@ function cizGemi(){N={};let body='',acik=0,dolu=0,hatali=0;
   if(!L.length)body+='<div class="mut">İzne çıkan sabitçi yok.</div>';
   L.forEach(n=>{N[n.id]=n;const a=(ATA[d]||{})[n.id];let c;
    if(a){const e=(hatalilar(d).find(x=>x.id===n.id)||{}).e;if(e)hatali++;else dolu++;c=`<span class="${e?'bad':'atandi'}">${e?'⚠':'✓'} ${esc(a.kisi)}${esle(d,a.kisi)!==a.kisi?' ⇄ '+esc(esle(d,a.kisi)):''}${e?' ('+e+')':''}</span> <button data-act="kaldir" data-k="${esc(n.id)}">Geri al</button>`}
-   else{acik++;const A=adaylar(n);c=A.slice(0,3).map((x,i)=>`<div class="aday"><button class="ad" data-act="sec" data-k="${esc(n.id)}" data-ad="${esc(x.ad)}">${esc(x.ad)}${x.dev?' · dün de gitti':''}</button>${gerekce(x,n,i,A)}</div>`).join('')||`<span class="bad">Uygun kimse yok</span><br><span class="mut">${esc(nedenYok(n))}</span>`}
+   else{acik++;const A=adaylar(n);c=A.slice(0,3).map((x,i)=>`<div class="aday"><button class="ad" data-act="sec" data-k="${esc(n.id)}" data-ad="${esc(x.ad)}">${esc(x.ad)}${x.dev?' · dün de gitti':''}</button>${gerekce(x,n,i,A)}</div>`).join('')||`<span class="bad">Uygun kimse yok</span><br><span class="mut">${esc(nedenYok(n))}</span>`;c+=nedenKutu(n,3)}
    body+=`<div class="gorev"><div><div class="gemi">${esc(n.gemi)}</div><span class="chip ${n.v==='GECE'?'g':''}">${n.v}</span><span class="chip">${n.unvan}</span></div><div>${n.yerine==='—'?'':'<b>'+esc(n.yerine)+'</b> yerine<br>'}<span class="mut">${esc(n.neden)}</span></div><div>${c}</div></div>`});
   hatalilar(d).filter(x=>(!GU||x.a.unvan===GU)&&!L.some(n=>n.id===x.id)).forEach(x=>{hatali++;N[x.id]={d,id:x.id};body+=`<div class="gorev"><div class="gemi">${esc(x.a.gemi)}</div><div class="bad">⚠ ${esc(x.a.kisi)}: ${x.e}</div><div><button data-act="kaldir" data-k="${esc(x.id)}">Atamayı kaldır</button></div></div>`});body+='</div>'});
  const eks=IZN.filter(p=>!p.unvan).length;
@@ -175,7 +195,7 @@ function kisiOpts(ara){const f=BIG(ara||'').trim();
  const grup=(ad,l)=>{const o=l.filter(x=>!f||BIG(x[0]+' '+x[1]).includes(f)).sort((a,b)=>a[0].localeCompare(b[0],'tr'));return o.length?`<optgroup label="${ad} (${o.length})">${o.map(([n,g])=>`<option value="${esc(n)}">${esc(n)} · ${esc(g)}</option>`).join('')}</optgroup>`:''};
  return grup('Sabit gemisi olanlar',SAB.filter(s=>s.ad).map(s=>[s.ad,s.gemi]))+grup('İzinciler',IZN.map(p=>[p.ad,p.unvan||'ünvan yok']))}
 function gorevSatir(n){N[n.id]=n;const A=adaylar(n);
- return `<div class="gorev"><div><div class="gemi">${esc(n.gemi)}</div><span class="chip ${n.v==='GECE'?'g':''}">${n.v}</span><span class="chip">${n.unvan}</span></div><div>${tr(n.d)}<br>${n.yerine==='—'?'':'<b>'+esc(n.yerine)+'</b> yerine · '}<span class="mut">${esc(n.neden)}</span></div><div>${A.slice(0,4).map((x,i)=>`<div class="aday"><button data-act="sec" data-k="${esc(n.id)}" data-ad="${esc(x.ad)}">${esc(x.ad)}</button>${gerekce(x,n,i,A)}</div>`).join('')||`<span class="bad">Uygun kimse yok</span><br><span class="mut">${esc(nedenYok(n))}</span>`}</div></div>`}
+ return `<div class="gorev"><div><div class="gemi">${esc(n.gemi)}</div><span class="chip ${n.v==='GECE'?'g':''}">${n.v}</span><span class="chip">${n.unvan}</span></div><div>${tr(n.d)}<br>${n.yerine==='—'?'':'<b>'+esc(n.yerine)+'</b> yerine · '}<span class="mut">${esc(n.neden)}</span></div><div>${A.slice(0,4).map((x,i)=>`<div class="aday"><button data-act="sec" data-k="${esc(n.id)}" data-ad="${esc(x.ad)}">${esc(x.ad)}</button>${gerekce(x,n,i,A)}</div>`).join('')||`<span class="bad">Uygun kimse yok</span><br><span class="mut">${esc(nedenYok(n))}</span>`}${nedenKutu(n,4)}</div></div>`}
 function sonKart(){const z=IZIN[SON];if(!z)return '';
  if(SAB.some(s=>s.ad===z.ad))return `<div class="card"><h3>Yerine kim gitsin?</h3>${izinSec(SON)}</div>`;
  const R=SONR.map(([d,id])=>gecerliIds(d).find(n=>n.id===id)).filter(n=>n&&!(ATA[n.d]||{})[n.id]);
@@ -317,7 +337,9 @@ function izinSec(id){const z=IZIN[id],s=z&&SAB.find(x=>x.ad===z.ad);if(!s)return
  if(O.length){h+=`<p class="mut">Açık: ${gun(O)}</p>`;const tam=kapsar(O).filter(x=>x.ok===O.length).slice(0,4);
   if(tam.length)h+='<p><b>'+(atanmis.length?'Kalan günlerin hepsine uyanlar':'Bütün izin boyunca tek kişi')+'</b></p>'+tam.map(x=>btn(x,O.length,'')).join('');
   else{h+='<p>Tek kişi bütün vardiyalara uymuyor. Her vardiya tipi için birini seç.</p>';
-   ['SABAH','GECE'].forEach(v=>{const Tv=O.filter(n=>n.v===v);if(Tv.length)h+=`<p><b>${AD[v]} (${Tv.length} gün)</b></p>`+(kapsar(Tv).slice(0,4).map(x=>btn(x,Tv.length,v)).join('')||'<span class="bad">Uygun kimse yok</span>')})}}
+   ['SABAH','GECE'].forEach(v=>{const Tv=O.filter(n=>n.v===v);if(Tv.length)h+=`<p><b>${AD[v]} (${Tv.length} gün)</b></p>`+(kapsar(Tv).slice(0,4).map(x=>btn(x,Tv.length,v)).join('')||'<span class="bad">Uygun kimse yok</span>')})}
+  h+=nkKutu(id,ad=>{const p=IZN.find(x=>x.ad===ad);if(!p)return sabitNot(ad);const uy=O.filter(n=>!engel(p,n)).length;
+   return O.map(n=>{const e=nedenDetay(p,n);return `<div class="${e?'bad':'atandi'}">${tr(n.d).slice(0,5)} ${AD[n.v]}: ${e?'✗ '+esc(e):'✓ uygun'}</div>`}).join('')+(uy?`<button data-act="izata" data-k="${esc(id)}" data-ad="${esc(ad)}" data-v="">Uyan ${uy} güne ${esc(ad)} ata</button>`:'')})}
  return h}
 function izKod(p,d){const a=atanan(p.ad,d);if(a)return a.gemi+' '+AD[a.v];const k=durum(p,d);
  if(k==='gunduz')return TATIL.includes(d)?'Resmi tatil':'8-5';if(k==='gemide')return p.ov[d]||'Gemide';
@@ -514,6 +536,7 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
  else if(t.id==='pu')PU=t.value;
  else if(t.id==='pa'||t.id==='ba'||t.id==='tg')return;
  else if(t.id==='sg'){$('so').innerHTML=yerOpts(t.value);return}
+ else if(d.nk)NK[d.nk]=t.value;
  else if(t.id==='kg')KG=t.value;
  else if(t.id==='kv')KV=t.value;
  else if(t.id==='bg')BG=!t.value||t.value<REF?REF:t.value;
