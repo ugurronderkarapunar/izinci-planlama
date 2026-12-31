@@ -50,8 +50,14 @@ function baglan(){
   return hazir=hazir||new Promise(tamam=>{
     const A=window.AYAR;
     if(!window.supabase||!A||/BURAYA/.test(A.url+A.anahtar)){yazi('Kurulum eksik');kart('ayar.js dosyasındaki bilgiler girilmemiş ya da internet yok.');return}
+    const linkHatasi=/error_(code|description)=/.test(location.hash);
     const sb=window.supabase.createClient(A.url,A.anahtar);
-    const giris=()=>{yazi('Giriş gerekli');kart('<h3>Giriş</h3><form id="gf" class="form"><label>E-posta<input id="ge" type="email" autocomplete="username" required></label><label>Şifre<input id="gs2" type="password" autocomplete="current-password" required></label><button class="p">Giriş yap</button></form><p id="gh" class="bad"></p>');
+    const giris=()=>{yazi('Giriş gerekli');kart('<h3>Giriş</h3><form id="gf" class="form"><label>E-posta<input id="ge" type="email" autocomplete="username" required></label><label>Şifre<input id="gs2" type="password" autocomplete="current-password" required></label><button class="p">Giriş yap</button></form><p><button type="button" id="gl">Şifresiz: e-postama giriş linki gönder</button></p><p id="gh" class="bad" role="status"></p>');
+      if(linkHatasi)el('gh').textContent='Giriş linki geçersiz ya da süresi dolmuş. Yeni link iste.';
+      el('gl').onclick=async()=>{const e=el('ge').value.trim(),h=t=>{el('gh').textContent=t};if(!e){h('Önce e-posta adresini yaz.');el('ge').focus();return}
+        el('gl').disabled=true;h('Gönderiliyor…');
+        const{error}=await sb.auth.signInWithOtp({email:e,options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname}});
+        el('gl').disabled=false;h(!error?'Link gönderildi. E-postanı bu cihazda aç ve linke tıkla (spam klasörüne de bak).':error.status===429?'Çok sık link istendi. Bir süre sonra dene ya da şifreyle gir.':'Link gönderilemedi. Adresi kontrol et ya da şifreyle gir.')};
       el('gf').onsubmit=async e=>{e.preventDefault();const{error}=await sb.auth.signInWithPassword({email:el('ge').value.trim(),password:el('gs2').value});if(error)el('gh').textContent='Giriş yapılamadı. E-posta ya da şifre yanlış olabilir.';else devam()}};
     async function devam(){
       try{
