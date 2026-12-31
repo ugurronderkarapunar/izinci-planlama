@@ -63,7 +63,7 @@ function baglan(){
       try{
         const db=depo(sb);
         if(at(await sb.rpc('yetkili'))!==true){yazi('Erişim yok');kart('<p>Bu hesabın yetkisi yok.</p><button id="cikis">Başka hesapla gir</button>');el('cikis').onclick=async()=>{await sb.auth.signOut();giris()};return}
-        window.yedekci={liste:async()=>at(await sb.from('yedek').select('id,zaman,tur').order('zaman',{ascending:false}).limit(60)),al:async()=>at(await sb.rpc('yedek_al',{p_tur:'elle'})),don:async id=>at(await sb.rpc('geri_don',{hedef:id}))};
+        window.yedekci={kayit:async()=>at(await sb.from('denetim').select('zaman,kim,islem,yol,eski,yeni').order('zaman',{ascending:false}).limit(1000)),liste:async()=>at(await sb.from('yedek').select('id,zaman,tur').order('zaman',{ascending:false}).limit(60)),al:async()=>at(await sb.rpc('yedek_al',{p_tur:'elle'})),don:async id=>at(await sb.rpc('geri_don',{hedef:id}))};
         const x=await db.doc('kadro/sab').get();el('m').innerHTML='';if(!x.exists)await ilkKurulum(db);tamam(db);
       }catch(e){yazi('Erişim yok');kart('<p>Veritabanına ulaşılamadı. İnterneti ve Supabase projesinin duraklatılmadığını kontrol edip sayfayı yenile.</p>')}
     }
