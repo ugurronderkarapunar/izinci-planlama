@@ -257,7 +257,8 @@ function gruplar(d){const G={};ihtiyac(d).forEach(n=>{if(!(ATA[d]||{})[n.id])(G[
 function doldur(d,u){let c=0;hatalilar(d).filter(x=>!u||x.a.unvan===u).forEach(x=>{delete ATA[d][x.id];c++});
  gruplar(d).filter(L=>!u||L[0].unvan===u).forEach(L=>{const sec=L.slice(0,adaylar(L[0]).length),kalan=[];
   sec.forEach(n=>{const x=adaylar(n)[0];if(x&&x.dev){ata(n,x.ad);c++}else kalan.push(n)});
-  kalan.forEach(n=>{const x=adaylar(n)[0];if(x){ata(n,x.ad);c++}})});
+  kalan.forEach(n=>{const x=adaylar(n)[0];if(x){ata(n,x.ad);c++}});
+  L.forEach(n=>{if((ATA[d]||{})[n.id])return;const x=adaylar(n)[0];if(x){ata(n,x.ad);c++}})});
  if(c)ataYaz(d)}
 function acikTahmin(d){const b=BOS;BOS=false;const R=gruplar(d).map(L=>({unvan:L[0].unvan,v:L[0].v,eksik:L.length-adaylar(L[0]).length,gemi:L.map(n=>n.gemi)})).filter(x=>x.eksik>0);BOS=b;return R}
 const acikYaz=R=>R.map(x=>`${x.eksik} ${x.unvan} ${x.v.toLocaleLowerCase('tr')} (${x.gemi.slice(-x.eksik).join(', ')})`).join('; ');
