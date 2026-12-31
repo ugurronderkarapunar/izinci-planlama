@@ -228,12 +228,17 @@ function nobetKart(d){const L=geceGemici(d);return `<div class="card ${L.length<
 function kontrolKart(){const G=[...Array(14)].map((_,i)=>add(bugun(),i));let say=0;const H=[];
  G.forEach(d=>{say+=Object.keys(ATA[d]||{}).length;hatalilar(d).forEach(x=>H.push({d,...x}))});
  return `<div class="card ${H.length?'warn':''}"><h3>Otomatik kontrol (14 gün): ${H.length?H.length+' sorunlu atama':'sorun yok'}</h3><p class="mut">${say} atama için ünvan, vardiya, izin, evrak, kişiye özel kural ve çifte görev denetlendi. Sistem yalnızca girilmiş bilgiyi bilir.</p>${H.map(x=>`<div class="aday"><span class="bad">⚠ ${tr(x.d).slice(0,5)} ${esc(x.a.kisi)} · ${esc(x.a.gemi)}: ${esc(x.e)}</span></div>`).join('')}</div>`}
+// ---- kim var: gün + gemi + vardiya ----
+let KG='',KV='';
+function kimVar(d){const{V}=gunluk(d),gemiler=[...new Set(SAB.map(s=>s.gemi))].sort((a,b)=>a.localeCompare(b,'tr'));
+ const blok=v=>{const x=V[v][KG];return `<div class="aday"><b>${AD[v]}</b><br>${x?['Kaptan','Gemici'].filter(u=>x[u]).map(u=>u+': <b>'+x[u].map(esc).join(', ')+'</b>').join('<br>'):'<span class="mut">Bu vardiyada görev yok.</span>'}</div>`};
+ return `<div class="card"><h3>Kim var?</h3><div class="form"><label>Gün<input type="date" id="bg" min="${REF}" value="${d}"></label><label>Gemi<select id="kg"><option value="">Gemi seç</option>${opts(gemiler,KG)}</select></label><label>Vardiya<select id="kv">${[['','Sabah ve gece'],['SABAH','Sabah'],['GECE','Gece']].map(([k,t])=>`<option value="${k}" ${KV===k?'selected':''}>${t}</option>`).join('')}</select></label></div>${gemiler.includes(KG)?`<p class="mut">${esc(KG)} · ${tr(d)} ${GUN[wd(d)]}</p>`+(KV?[KV]:['SABAH','GECE']).map(blok).join(''):''}</div>`}
 function cizBugun(){N={};const d=BG,acik=gecerliAcik(d),G=gorevdekiler(d),hat=hatalilar(d);
  const gelmeyen=Object.entries(IZIN).filter(([,z])=>z.neden==='Gelemiyor'&&z.a<=d&&d<=z.b);
  const herkes=[...SAB.filter(s=>s.ad).map(s=>[s.ad,s.unvan]),...IZN.map(p=>[p.ad,p.unvan])].filter(([ad])=>!leave(ad,d)).sort((a,b)=>a[0].localeCompare(b[0],'tr'));
  const sec=id=>`<select id="${id}"><option value="">Kişi seç</option>${herkes.map(([ad,u])=>`<option value="${esc(ad)}">${esc(ad)} · ${esc(u)} · ${esc(kodAd(ad,d))}</option>`).join('')}</select>`;
  const takas=Object.entries(TAKAS).filter(([,t])=>t.d===d);
- return `<div class="card"><div class="form"><label>Gün<input type="date" id="bg" min="${REF}" value="${d}"></label></div></div>
+ return `${kimVar(d)}
  ${evrakKart()}${yedekKart()}<div class="stats"><div class="stat"><b class="${acik.length?'bad':''}">${acik.length}</b><span>açık görev</span></div><div class="stat"><b>${G.length}</b><span>görevdeki kişi</span></div><div class="stat"><b>${gelmeyen.length}</b><span>gelemeyen</span></div><div class="stat"><b class="${hat.length?'bad':''}">${hat.length}</b><span>kurala uymayan atama</span></div></div>
  ${hat.length?'<div class="card warn">Kurala uymayan atamalar var. "Gemi ataması" sayfasından kontrol et.</div>':''}
  ${otomasyon()}
@@ -509,6 +514,8 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
  else if(t.id==='pu')PU=t.value;
  else if(t.id==='pa'||t.id==='ba'||t.id==='tg')return;
  else if(t.id==='sg'){$('so').innerHTML=yerOpts(t.value);return}
+ else if(t.id==='kg')KG=t.value;
+ else if(t.id==='kv')KV=t.value;
  else if(t.id==='bg')BG=!t.value||t.value<REF?REF:t.value;
  else if(t.id==='ta'||t.id==='tb')return;
  else if(t.id==='ms'||t.id==='mg'){const v=t.value===''?null:Math.max(0,+t.value),k=t.id==='ms'?'SABAH':'GECE';if(v==null)delete SAAT[k];else SAAT[k]=v;ayarYaz()}
