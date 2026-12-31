@@ -64,7 +64,7 @@ const mod=(a,n)=>((a%n)+n)%n, cyc=(p,d)=>mod(p+day(d)-day(REF),6), BIG=s=>s.toLo
 const $=id=>document.getElementById(id);
 let db,downloads,SAB,IZN,TATIL,IZIN={},ATA={},ready={},TAB=0,WEEK,BOS=false,N={},SIL='',YEDEK=null;
 const TABS=['Bugün','Gemi ataması','İzinler','Çizelge','Kumkapı','Personel','Mesai','Kayıtlar'];
-let TEY={};let CB,CE,CF='hepsi',CA='',GD,IZS='',CU='',YU='',YK='hepsi',YA='';const YAC=new Set();let GA,GB,SAAT={},MA,MB,MU='',MAC='',GU='',KURAL=true,BILGI='',SONYEDEK='',BA='',PA='',PU='',CM='aralik',TAKAS={},SON='',SONR=[],BG,SIL2='',TAK='';
+let CB,CE,CF='hepsi',CA='',GD,IZS='',CU='',YU='',YK='hepsi',YA='';const YAC=new Set();let GA,GB,SAAT={},MA,MB,MU='',MAC='',GU='',KURAL=true,BILGI='',SONYEDEK='',BA='',PA='',PU='',CM='aralik',TAKAS={},SON='',SONR=[],BG,SIL2='',TAK='';
 const gunler=()=>{const G=[];for(let d=GA;d<=GB&&G.length<62;d=add(d,1))G.push(d);return G};
 const TIP={dongu:'2 gündüz 2 gece',gunduz:'Sadece gündüz (6+1)',meydanci:'Meydancı (24 saat)',ozel:'Özel durum (elle)',ceza:'Cezalı (8-5)',evrak:'Evrakı eksik, gemiye çıkamaz (8-5)'};
 const durumYaz=t=>$('durum').textContent=t;
@@ -224,15 +224,10 @@ const gorevliListe=G=>{const f=BIG(BA).trim();return G.filter(x=>!f||BIG(x.ad+' 
 const HEDEF=6;
 const geceGemici=d=>IZN.filter(p=>p.unvan==='Gemici'&&!atanan(p.ad,d)&&durum(p,d)==='gece').map(p=>esle(d,p.ad));
 function nobetKart(d){const L=geceGemici(d);return `<div class="card ${L.length<HEDEF?'warn':''}"><h3>Kumkapı akşam nöbeti: ${L.length} gemici (hedef ${HEDEF})</h3><div>${L.map(esc).join(', ')||'<span class="mut">Kimse yok.</span>'}</div>${L.length<HEDEF?`<p class="mut">${HEDEF-L.length} kişi eksik. Gece vardiyasına uygun başka gemici kalmadı.</p>`:''}</div>`}
-// ---- teyit: gönderilen kişi gerçekten geleceğini söyledi mi ----
-const teyitAnahtar=(id,ad)=>id+'|'+ad;
-function teyitYaz(d,key,deger){TEY[d]=TEY[d]||{};if(deger)TEY[d][key]=deger;else delete TEY[d][key];
- yaz(async()=>{const ref=db.doc('teyit/'+d),x=await ref.get(),k=x.exists?kop(x.data().k||{}):{};if(deger)k[key]=deger;else delete k[key];await ref.set({k})})}
-const teyitler=d=>[d,add(d,1)].flatMap(g=>Object.entries(ATA[g]||{}).map(([id,a])=>({g,id,a,t:(TEY[g]||{})[teyitAnahtar(id,a.kisi)]})));
-function teyitKart(d){const L=teyitler(d),bek=L.filter(x=>!x.t).length;
- return `<div class="card ${bek?'warn':''}"><h3>Teyit listesi (seçili gün ve ertesi gün): ${L.length?bek?bek+' kişi teyit etmedi':'hepsi teyitli':'atama yok'}</h3><p class="mut">Kişiyi arayıp izinde olmadığını ve vardiyasını doğrula. Teyit almadan planı kesin sayma.</p>${L.map(x=>`<div class="aday"><b>${esc(x.a.kisi)}</b> <span class="mut">${tr(x.g).slice(0,5)} ${x.a.v} · ${esc(x.a.gemi)}</span><br>${x.t?`<span class="atandi">✓ Teyit etti (${new Date(x.t).toLocaleString('tr-TR')})</span> <button data-act="tgeri" data-d="${x.g}" data-k="${esc(x.id)}">Geri al</button>`:`<button class="p" data-act="tok" data-d="${x.g}" data-k="${esc(x.id)}">Teyit etti</button> <button data-act="tgel" data-d="${x.g}" data-ad="${esc(x.a.kisi)}">${SIL2===x.g+x.a.kisi?'Emin misin? Tekrar bas':'Gelemiyor'}</button>`}</div>`).join('')}</div>`}
-const DURUM_AD={gunduz:'Gündüz (Kumkapı 8-5)',gece:'Gece (Kumkapı akşam nöbeti)',vc:'Vardiya çıkışı',hi:'Hafta izni',izin:'İzinli',tatil:'Resmi tatil',sabahn:'Sabah nöbeti',m24:'24 saat',tersane:'Tersane',elle:'Belirtilmedi',yok:'-'};
-function vardiyaMetni(p){return 'Merhaba '+p.ad+', önümüzdeki 14 günün planı aşağıda. İzinli olduğun ya da vardiyana uymayan gün varsa bugün haber ver.\n\n'+[...Array(14)].map((_,i)=>add(bugun(),i)).map(d=>{const a=atanan(p.ad,d),s=durum(p,d);return tr(d).slice(0,5)+' '+GUN[wd(d)]+': '+(a?a.gemi+' '+(a.v==='GECE'?'gece':'gündüz')+(a.yerine==='—'?'':' ('+a.yerine+' yerine)'):s==='gemide'?p.ov[d]:DURUM_AD[s]||s)}).join('\n')}
+// ---- otomatik kontrol: önümüzdeki 14 günün her ataması kurallarla yeniden sınanır ----
+function kontrolKart(){const G=[...Array(14)].map((_,i)=>add(bugun(),i));let say=0;const H=[];
+ G.forEach(d=>{say+=Object.keys(ATA[d]||{}).length;hatalilar(d).forEach(x=>H.push({d,...x}))});
+ return `<div class="card ${H.length?'warn':''}"><h3>Otomatik kontrol (14 gün): ${H.length?H.length+' sorunlu atama':'sorun yok'}</h3><p class="mut">${say} atama için ünvan, vardiya, izin, evrak, kişiye özel kural ve çifte görev denetlendi. Sistem yalnızca girilmiş bilgiyi bilir.</p>${H.map(x=>`<div class="aday"><span class="bad">⚠ ${tr(x.d).slice(0,5)} ${esc(x.a.kisi)} · ${esc(x.a.gemi)}: ${esc(x.e)}</span></div>`).join('')}</div>`}
 function cizBugun(){N={};const d=BG,acik=gecerliAcik(d),G=gorevdekiler(d),hat=hatalilar(d);
  const gelmeyen=Object.entries(IZIN).filter(([,z])=>z.neden==='Gelemiyor'&&z.a<=d&&d<=z.b);
  const herkes=[...SAB.filter(s=>s.ad).map(s=>[s.ad,s.unvan]),...IZN.map(p=>[p.ad,p.unvan])].filter(([ad])=>!leave(ad,d)).sort((a,b)=>a[0].localeCompare(b[0],'tr'));
@@ -242,7 +237,7 @@ function cizBugun(){N={};const d=BG,acik=gecerliAcik(d),G=gorevdekiler(d),hat=ha
  ${evrakKart()}${yedekKart()}<div class="stats"><div class="stat"><b class="${acik.length?'bad':''}">${acik.length}</b><span>açık görev</span></div><div class="stat"><b>${G.length}</b><span>görevdeki kişi</span></div><div class="stat"><b>${gelmeyen.length}</b><span>gelemeyen</span></div><div class="stat"><b class="${hat.length?'bad':''}">${hat.length}</b><span>kurala uymayan atama</span></div></div>
  ${hat.length?'<div class="card warn">Kurala uymayan atamalar var. "Gemi ataması" sayfasından kontrol et.</div>':''}
  ${otomasyon()}
- ${teyitKart(d)}
+ ${kontrolKart()}
  ${nobetKart(d)}
  <div class="card"><h3>Açık görevler</h3>${acik.map(gorevSatir).join('')||'<span class="mut">Açık görev yok.</span>'}</div>
  <div class="card"><h3>Görevdekiler</h3>${gelmeyen.length?'<p>'+gelmeyen.map(([id,z])=>`<span class="bad">${esc(z.ad)} gelemiyor (${tr(z.a).slice(0,5)}–${tr(z.b).slice(0,5)})</span> <button data-act="izsil" data-k="${esc(id)}">${SIL===id?'Geri almak için tekrar bas':'Geri al'}</button>`).join('<br>')+'</p>':''}
@@ -354,11 +349,18 @@ const sy=n=>String(Math.round(n*100)/100).replace('.',',');
 function mesai(){return IZN.filter(p=>!MU||p.unvan===MU).map(p=>{const L=kayitlar().filter(a=>esle(a.d,a.kisi)===p.ad&&a.d>=MA&&a.d<=MB);
  return{ad:p.ad,unvan:p.unvan||'',L,s:L.filter(a=>a.v==='SABAH').length,g:L.filter(a=>a.v==='GECE').length,t:L.filter(a=>TATIL.includes(a.d)).length,saat:L.reduce((x,a)=>x+saatA(a),0)}})
  .sort((a,b)=>(a.saat-b.saat)||(a.L.length-b.L.length)||a.ad.localeCompare(b.ad,'tr'))}
+const AYAD=['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];
+function dagilim(){const K=kayitlar(),aylar=[...new Set(K.map(a=>a.d.slice(0,7)))].sort();
+ const R=IZN.filter(p=>!MU||p.unvan===MU).map(p=>{const L=K.filter(a=>esle(a.d,a.kisi)===p.ad);return{ad:p.ad,ay:aylar.map(m=>L.filter(a=>a.d.startsWith(m)).length),top:L.length}}).sort((a,b)=>b.top-a.top||a.ad.localeCompare(b.ad,'tr'));
+ return{aylar,R,ort:R.length?R.reduce((t,r)=>t+r.top,0)/R.length:0}}
+const ayBaslik=m=>AYAD[+m.slice(5)-1]+' '+m.slice(0,4);
+function dagilimKart(){const{aylar,R,ort}=dagilim();
+ return `<div class="card"><h3>Adil dağıtım: kim kaç kez çağrıldı</h3><p class="mut">Gemiye atama sayısı, ay ay (ileri tarihli atamalar dahil). Kişi başı ortalama ${sy(Math.round(ort*10)/10)}. Fark sütunu ortalamaya göredir. Herkesin vardiyası farklı olduğu için sayıların tam eşit olması beklenmez.</p><button data-act="dcsv">Excel’e indir</button></div><div class="scroll"><table><tr><th>İzinci</th>${aylar.map(m=>`<th>${ayBaslik(m)}</th>`).join('')}<th>Toplam</th><th>Fark</th></tr>${R.map(r=>`<tr><td>${esc(r.ad)}</td>${r.ay.map(n=>`<td>${n}</td>`).join('')}<td><b>${r.top}</b></td><td>${r.top-ort>0?'+':''}${sy(Math.round((r.top-ort)*10)/10)}</td></tr>`).join('')}</table></div>`}
 function cizMes(){const R=mesai(),giden=R.filter(r=>r.L.length).length,top=R.reduce((x,r)=>x+r.saat,0);
  const num=(id,v)=>`<input type="number" min="0" step="0.5" id="${id}" value="${v??''}" placeholder="saat">`;
  return `<div class="card"><h3>Görev başına mesai saati</h3><div class="form"><label>Bir sabah görevi${num('ms',SAAT.SABAH)}</label><label>Bir gece görevi${num('mg',SAAT.GECE)}</label></div>${SAAT.SABAH==null||SAAT.GECE==null?'<p class="bad">Saatleri yaz. Yazılmayan vardiya 0 saat sayılır.</p>':'<p class="mut">Farklı süren bir görevin saatini aşağıda kişinin adını açıp değiştirebilirsin.</p>'}</div>
  <div class="card"><div class="form"><label>Başlangıç<input type="date" id="ma" min="${REF}" value="${MA}"></label><label>Bitiş<input type="date" id="mb" min="${REF}" value="${MB}"></label><label>Ünvan<select id="mu">${unvanOpt(MU)}</select></label><button class="p" data-act="mcsv">Excel’e indir</button></div><p class="mut">Gemiye giden ${giden} kişi, gitmeyen ${R.length-giden} kişi · toplam ${sy(top)} saat. En az saati olan en üstte. Sitede yapılan atamalar sayılır, ileri tarihli olanlar da dahildir.</p></div>
- <div class="scroll"><table><tr><th>İzinci</th><th>Ünvan</th><th>Sabah</th><th>Gece</th><th>Toplam görev</th><th>Resmi tatilde</th><th>Mesai saati</th></tr>${R.map(r=>`<tr><td><button class="hz" data-act="mac" data-k="${esc(r.ad)}" aria-expanded="${MAC===r.ad}">${MAC===r.ad?'▾':'▸'} ${esc(r.ad)}</button></td><td>${esc(r.unvan)}</td><td>${r.s}</td><td>${r.g}</td><td>${r.L.length}</td><td>${r.t}</td><td><b>${sy(r.saat)}</b></td></tr>`+(MAC===r.ad?`<tr><td colspan="7">${r.L.map(a=>`<div>${tr(a.d)} ${AD[a.v]} · ${esc(a.gemi)}${a.yerine==='—'?'':' ('+esc(a.yerine)+' yerine)'} <input type="number" min="0" step="0.5" class="st" id="st-${esc(idA(a))}" data-saat="${esc(idA(a))}" data-d="${a.d}" value="${saatA(a)}" aria-label="saat"> saat</div>`).join('')||'<span class="mut">Bu tarihlerde gemiye gitmedi.</span>'}</td></tr>`:'')).join('')}</table></div>`}
+ <div class="scroll"><table><tr><th>İzinci</th><th>Ünvan</th><th>Sabah</th><th>Gece</th><th>Toplam görev</th><th>Resmi tatilde</th><th>Mesai saati</th></tr>${R.map(r=>`<tr><td><button class="hz" data-act="mac" data-k="${esc(r.ad)}" aria-expanded="${MAC===r.ad}">${MAC===r.ad?'▾':'▸'} ${esc(r.ad)}</button></td><td>${esc(r.unvan)}</td><td>${r.s}</td><td>${r.g}</td><td>${r.L.length}</td><td>${r.t}</td><td><b>${sy(r.saat)}</b></td></tr>`+(MAC===r.ad?`<tr><td colspan="7">${r.L.map(a=>`<div>${tr(a.d)} ${AD[a.v]} · ${esc(a.gemi)}${a.yerine==='—'?'':' ('+esc(a.yerine)+' yerine)'} <input type="number" min="0" step="0.5" class="st" id="st-${esc(idA(a))}" data-saat="${esc(idA(a))}" data-d="${a.d}" value="${saatA(a)}" aria-label="saat"> saat</div>`).join('')||'<span class="mut">Bu tarihlerde gemiye gitmedi.</span>'}</td></tr>`:'')).join('')}</table></div>`+dagilimKart()}
 const idA=a=>Object.entries(ATA[a.d]).find(([,v])=>v===a)[0];
 
 // Günlük nöbetçi listesi
@@ -416,7 +418,7 @@ function cizKisi(){const p=IZN.find(x=>x.ad===KK),gemi=[...new Set(SAB.map(s=>s.
  h+=`<div class="form"><label>Gemiye gidiş<select id="ks">${[['','Sınır yok'],['gunduz','Yalnız gündüz'],['gece','Yalnız gece']].map(([k,v])=>`<option value="${k}" ${(p.sinir||'')===k?'selected':''}>${v}</option>`).join('')}</select></label><label>Not<input id="kn" value="${esc(p.not||'')}" autocomplete="off"></label></div><p>Gitmeyeceği gemiler:</p><div class="kutular">${gemi.map((g,i)=>`<label class="kutu"><input type="checkbox" id="ky-${i}" data-ky="${esc(g)}" ${(p.yasak||[]).includes(g)?'checked':''}> ${esc(g)}</label>`).join('')}</div>
  <hr><p><b>Tek günü elle düzelt</b></p><div class="form"><label>Gün<input type="date" id="gt" min="${REF}" value="${GT}"></label><label>O gün<select id="gv">${GUNLUK.map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label><button data-act="gunekle">Kaydet</button></div>`;
  const L=Object.entries(p.ov||{}).filter(([d])=>d>=bugun()).sort();
- return h+`<hr><p><b>14 günlük vardiya mesajı</b> <span class="mut">Kişiye gönder, yanlış gün varsa yukarıdan düzelt.</span></p><button data-act="kopyala">Mesajı kopyala</button><p class="mut" id="kop"></p><textarea id="mt" readonly rows="10">${esc(vardiyaMetni(p))}</textarea>`+`<p class="mut">Elle yazılmış günler (silince döngüye döner):</p><p>${L.map(([d,v])=>`<button class="ad" data-act="gunsil" data-k="${d}" title="Kaldır">${tr(d)}: ${esc(v)} ×</button>`).join('')||'<span class="mut">Yok.</span>'}</p></div>`}
+ return h+`<p class="mut">Elle yazılmış günler (silince döngüye döner):</p><p>${L.map(([d,v])=>`<button class="ad" data-act="gunsil" data-k="${d}" title="Kaldır">${tr(d)}: ${esc(v)} ×</button>`).join('')||'<span class="mut">Yok.</span>'}</p></div>`}
 function otoYedekKart(){return window.yedekci&&YL!==false?`<div class="card"><h3>Otomatik yedekler</h3><p class="mut">Her gece 03:00’te veritabanının kopyası alınır, 60 gün saklanır. Geri dönmeden önce o anki durum da yedeklenir.</p><p><button data-act="yal">Şimdi yedek al</button> <button data-act="dindir">İşlem kaydını indir (son 1000)</button></p>${(YL||[]).map(y=>`<div class="aday"><button data-act="ydon" data-k="${y.id}">${YSEC===String(y.id)?'Eminsen tekrar bas':'Bu yedeğe dön'}</button> <span class="mut">${new Date(y.zaman).toLocaleString('tr-TR')} · ${esc(y.tur)}</span></div>`).join('')||`<p class="mut">${YL?'Henüz yedek yok.':'Yükleniyor…'}</p>`}</div>`:''}
 let YL=null,YSEC='',YOK=0;
 async function yedekYukle(){try{YL=await window.yedekci.liste()}catch(e){YL=false}ciz()}
@@ -439,10 +441,11 @@ function ciz(){if(!ready.ok)return;
 async function indir(filename,data){try{await downloads.save({filename,data})}catch(e){durumYaz('İndirme yapılmadı.')}}
 const csv=(n,r)=>indir(n,'\ufeff'+r.map(x=>x.map(v=>`"${String(v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')}"`).join(';')).join('\r\n'));
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!ready.ok)return;const{tab,act,k,ad}=b.dataset;
- if(act!=='izsil'&&act!=='psil')SIL='';if(act!=='gelemiyor'&&act!=='tgel')SIL2='';if(act!=='takas')TAK='';
+ if(act!=='izsil'&&act!=='psil')SIL='';if(act!=='gelemiyor')SIL2='';if(act!=='takas')TAK='';
  if(tab!==undefined){TAB=+tab;scrollTo(0,0)}
  else if(act==='gunekle'){const p=IZN.find(x=>x.ad===KK),d=$('gt').value,v=$('gv').value;if(!p||!d||d<REF){durumYaz('Gün seç.');return}(p.ov=p.ov||{})[d]=v;GT=d;kadroYaz('izn');gunlukYaz(p.ad+': '+tr(d)+' elle «'+v+'» yazıldı')}
  else if(act==='gunsil'){const p=IZN.find(x=>x.ad===KK);delete p.ov[k];kadroYaz('izn');gunlukYaz(p.ad+': '+tr(k)+' elle kayıt silindi')}
+ else if(act==='dcsv'){if(!downloads){durumYaz('İndirme bu görünümde kullanılamıyor.');return}const{aylar,R}=dagilim();return csv('aylik_dagilim.csv',[['İzinci',...aylar.map(ayBaslik),'Toplam'],...R.map(r=>[r.ad,...r.ay,r.top])])}
  else if(act==='dindir'){window.yedekci.kayit().then(L=>csv('islem_kaydi.csv',[['Zaman','Kim','İşlem','Kayıt','Önceki','Sonraki'],...L.map(x=>[new Date(x.zaman).toLocaleString('tr-TR'),x.kim,x.islem,x.yol,JSON.stringify(x.eski),JSON.stringify(x.yeni)])]),()=>durumYaz('İşlem kaydı alınamadı.'));return}
  else if(act==='yal'){window.yedekci.al().then(yedekYukle,()=>durumYaz('Yedek alınamadı.'));return}
  else if(act==='ydon'){if(YSEC!==k){YSEC=k}else{YSEC='';durumYaz('Geri yükleniyor…');window.yedekci.don(+k).then(()=>location.reload(),()=>durumYaz('Geri yüklenemedi, veriler değişmedi.'));return}}
@@ -455,9 +458,6 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
  else if(act==='psil'){if(SIL!==k){SIL=k}else{SIL='';const[l,i]=k.split('-');gunlukYaz('Silindi: '+((l==='izn'?IZN:SAB)[+i].ad||(l==='izn'?IZN:SAB)[+i].gemi));(l==='izn'?IZN:SAB).splice(+i,1);kadroYaz(l)}}
  else if(act==='izc'){IZS=k}
  else if(act==='cm'){CM=k}
- else if(act==='tok'){const d=b.dataset.d,a=(ATA[d]||{})[k];if(a){teyitYaz(d,teyitAnahtar(k,a.kisi),new Date().toISOString());gunlukYaz('Teyit: '+a.kisi+' '+tr(d)+' '+a.gemi+' '+a.v)}}
- else if(act==='tgeri'){const d=b.dataset.d,a=(ATA[d]||{})[k];if(a){teyitYaz(d,teyitAnahtar(k,a.kisi));gunlukYaz('Teyit geri alındı: '+a.kisi+' '+tr(d))}}
- else if(act==='tgel'){const d=b.dataset.d;if(SIL2!==d+ad){SIL2=d+ad}else{SIL2='';const k0=KURAL;KURAL=true;izinEkle(ad,d,d,'Gelemiyor');KURAL=k0;gunlukYaz('Gelemiyor: '+ad+' '+tr(d))}}
  else if(act==='gelemiyor'){if(SIL2!==ad){SIL2=ad}else{SIL2='';const k0=KURAL;KURAL=true;izinEkle(ad,BG,BG,'Gelemiyor');KURAL=k0}}
  else if(act==='gor'){SON=k;SONR=[];scrollTo(0,0)}
  else if(act==='takas'){takasYap();return}
@@ -554,7 +554,6 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
  db.collection('izin').orderBy('b','desc').limit(1000).onSnapshot(s=>gelince('izin',()=>{IZIN={};s.docs.forEach(x=>IZIN[x.id]=kopya(x.data()));ready.izin=1;hazir()}),hata);
  db.collection('takas').limit(1000).onSnapshot(s=>gelince('takas',()=>{TAKAS={};s.docs.forEach(x=>TAKAS[x.id]=kopya(x.data()));ready.takas=1;hazir()}),hata);
  db.collection('ata').limit(1000).onSnapshot(s=>gelince('ata',()=>{ATA={};BASE.ata={};s.docs.forEach(x=>{ATA[x.id]=kopya(x.data().k||{});BASE.ata[x.id]=kopya(x.data().k||{})});ready.ata=1;hazir()}),hata);
- db.collection('teyit').limit(1000).onSnapshot(s=>gelince('teyit',()=>{TEY={};s.docs.forEach(x=>TEY[x.id]=kopya(x.data().k||{}));ciz()}),hata);
  db.collection('log').limit(1000).onSnapshot(s=>gelince('log',()=>{LOG={};s.docs.forEach(x=>LOG[x.id]=kopya(x.data().l||[]));ciz()}),hata);
 })();
 </script>
