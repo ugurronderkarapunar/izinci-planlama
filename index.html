@@ -63,7 +63,7 @@ const wd=s=>new Date(s+'T00:00:00Z').getUTCDay(), tr=s=>s.split('-').reverse().j
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const mod=(a,n)=>((a%n)+n)%n, cyc=(p,d)=>mod(p+day(d)-day(REF),6), BIG=s=>s.toLocaleUpperCase('tr');
 const $=id=>document.getElementById(id);
-let db,downloads,SAB,IZN,TATIL,IZIN={},ATA={},ready={},TAB=0,WEEK,BOS=false,N={},SIL='',YEDEK=null;
+let db,downloads,SAB,IZN,TATIL,IZIN={},ATA={},ready={},TAB=0,WEEK,BOS=true,N={},SIL='',YEDEK=null;
 const TABS=['Bugün','Gemi ataması','İzinler','Çizelge','Kumkapı','Personel','Mesai','Kayıtlar'];
 let CB,CE,CF='hepsi',CA='',GD,IZS='',CU='',YU='',YK='hepsi',YA='';const YAC=new Set();let GA,GB,SAAT={},MA,MB,MU='',MAC='',GU='',KURAL=true,BILGI='',SONYEDEK='',BA='',PA='',PU='',CM='aralik',TAKAS={},SON='',SONR=[],BG,SIL2='',TAK='';
 const gunler=()=>{const G=[];for(let d=GA;d<=GB&&G.length<62;d=add(d,1))G.push(d);return G};
