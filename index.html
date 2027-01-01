@@ -263,7 +263,7 @@ function kadroUyari(){const G={},L=[];SAB.forEach(s=>(G[s.gemi+'|'+s.grup]=G[s.g
   if(new Set(l.map(s=>(s.pos??'')+'|'+(s.off||''))).size>1)L.push(gemi+' '+grup+'. grupta vardiyalar farklı: '+l.map(s=>(s.ad||'boş '+s.unvan.toLocaleLowerCase('tr'))+' → bugün '+v(s)).join(', ')+'.')}
  return L.sort((a,b)=>a.localeCompare(b,'tr'))}
 // ---- kim var: gün + gemi + vardiya ----
-let KG='',KV='';
+let KG='',KV='',KU='';
 let CIK='';
 // O gün o gemide o vardiyada fiilen olanlar; tur: sabit | atama | excel
 function gemidekiler(d,gemi,v){const L=[];
@@ -273,10 +273,10 @@ function gemidekiler(d,gemi,v){const L=[];
  IZN.forEach(p=>{const e=excelGorev(p,d);if(e&&e.gemi===gemi&&e.v===v&&!atanan(p.ad,d))L.push({ad:p.ad,unvan:p.unvan||'Gemici',tur:'excel',id:'',not:'Excel kaydı'})});
  return L.sort((a,b)=>b.unvan.localeCompare(a.unvan,'tr')||a.ad.localeCompare(b.ad,'tr'))}
 function kimVar(d){const gemiler=[...new Set(SAB.map(s=>s.gemi))].sort((a,b)=>a.localeCompare(b,'tr'));
- const blok=v=>{const L=gemidekiler(d,KG,v),A=gecerliIds(d).filter(n=>n.gemi===KG&&n.v===v&&!(ATA[d]||{})[n.id]);
-  return `<p><b>${AD[v]}</b></p>${L.map(x=>{const k=x.tur+'|'+x.ad+'|'+d+'|'+v;return `<div class="satir"><span><b>${esc(x.ad)}</b> <span class="mut">${esc(x.unvan)} · ${esc(x.not)}</span></span><button data-act="cikar" data-tur="${x.tur}" data-ad="${esc(x.ad)}" data-k="${esc(x.id)}" data-v="${v}">${CIK===k?'Emin misin? Tekrar bas':'Gemiden çıkar'}</button></div>`}).join('')}${A.map(gorevSatir).join('')}${L.length||A.length?'':'<span class="mut">Bu vardiyada görev yok.</span>'}`};
+ const blok=v=>{const uy=x=>!KU||x.unvan===KU,L=gemidekiler(d,KG,v).filter(uy),A=gecerliIds(d).filter(n=>n.gemi===KG&&n.v===v&&!(ATA[d]||{})[n.id]&&uy(n));
+  return `<p><b>${AD[v]}</b></p>${L.map(x=>{const k=x.tur+'|'+x.ad+'|'+d+'|'+v;return `<div class="satir"><span><b>${esc(x.ad)}</b> <span class="mut">${esc(x.unvan)} · ${esc(x.not)}</span></span><button data-act="cikar" data-tur="${x.tur}" data-ad="${esc(x.ad)}" data-k="${esc(x.id)}" data-v="${v}">${CIK===k?'Emin misin? Tekrar bas':'Gemiden çıkar'}</button></div>`}).join('')}${A.map(gorevSatir).join('')}${L.length||A.length?'':`<span class="mut">Bu vardiyada ${KU?KU.toLocaleLowerCase('tr')+' için ':''}görev yok.</span>`}`};
  const C=Object.entries(IZIN).filter(([,z])=>z.neden==='Gemiden çıkarıldı'&&z.a<=d&&d<=z.b&&SAB.some(x=>x.gemi===KG&&x.ad===z.ad));
- return `<div class="card"><h3>Kim var?</h3><div class="form"><label>Gün<input type="date" id="bg" min="${REF}" value="${d}"></label><label>Gemi<select id="kg"><option value="">Gemi seç</option>${opts(gemiler,KG)}</select></label><label>Vardiya<select id="kv">${[['','Sabah ve gece'],['SABAH','Sabah'],['GECE','Gece']].map(([k,t])=>`<option value="${k}" ${KV===k?'selected':''}>${t}</option>`).join('')}</select></label></div>${PASIF.includes(KG)?`<p class="mut">${esc(KG)} şu an pasif.</p>`:gemiler.includes(KG)?`<p class="mut">${esc(KG)} · ${tr(d)} ${GUN[wd(d)]}</p>`+(KV?[KV]:['SABAH','GECE']).map(blok).join('')+C.map(([id,z])=>`<p><span class="bad">${esc(z.ad)} bu gün gemiden çıkarıldı</span> <button data-act="izsil" data-k="${esc(id)}">${SIL===id?'Geri almak için tekrar bas':'Geri al'}</button></p>`).join(''):''}</div>`}
+ return `<div class="card"><h3>Kim var?</h3><div class="form"><label>Gün<input type="date" id="bg" min="${REF}" value="${d}"></label><label>Gemi<select id="kg"><option value="">Gemi seç</option>${opts(gemiler,KG)}</select></label><label>Vardiya<select id="kv">${[['','Sabah ve gece'],['SABAH','Sabah'],['GECE','Gece']].map(([k,t])=>`<option value="${k}" ${KV===k?'selected':''}>${t}</option>`).join('')}</select></label><label>Ünvan<select id="ku">${unvanOpt(KU)}</select></label></div>${PASIF.includes(KG)?`<p class="mut">${esc(KG)} şu an pasif.</p>`:gemiler.includes(KG)?`<p class="mut">${esc(KG)} · ${tr(d)} ${GUN[wd(d)]}</p>`+(KV?[KV]:['SABAH','GECE']).map(blok).join('')+C.map(([id,z])=>`<p><span class="bad">${esc(z.ad)} bu gün gemiden çıkarıldı</span> <button data-act="izsil" data-k="${esc(id)}">${SIL===id?'Geri almak için tekrar bas':'Geri al'}</button></p>`).join(''):''}</div>`}
 // ---- Sabiti olmayan gemiler: boş kadrolar ve o gün yerlerine kimin gittiği ----
 const sabitsizGorev=d=>gecerliIds(d).filter(n=>n.yerine==='—');
 function sabitsizKart(d){
@@ -610,6 +610,7 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
  else if(d.pg){PASIF=PASIF.filter(g=>g!==d.pg);if(t.checked)PASIF.push(d.pg);ayarYaz();gunlukYaz(d.pg+(t.checked?' pasif yapıldı':' yeniden aktif'))}
  else if(t.id==='kg')KG=t.value;
  else if(t.id==='kv')KV=t.value;
+ else if(t.id==='ku')KU=t.value;
  else if(t.id==='bg')BG=!t.value||t.value<REF?REF:t.value;
  else if(t.id==='ta'||t.id==='tb')return;
  else if(t.id==='mn'){if(t.value==='')delete SAAT.NOBET;else SAAT.NOBET=Math.max(0,+t.value);ayarYaz()}
