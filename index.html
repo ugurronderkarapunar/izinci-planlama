@@ -264,9 +264,19 @@ function kadroUyari(){const G={},L=[];SAB.forEach(s=>(G[s.gemi+'|'+s.grup]=G[s.g
  return L.sort((a,b)=>a.localeCompare(b,'tr'))}
 // ---- kim var: gün + gemi + vardiya ----
 let KG='',KV='';
-function kimVar(d){const{V}=gunluk(d),gemiler=[...new Set(SAB.map(s=>s.gemi))].sort((a,b)=>a.localeCompare(b,'tr'));
- const blok=v=>{const x=V[v][KG];return `<div class="aday"><b>${AD[v]}</b><br>${x?['Kaptan','Gemici'].filter(u=>x[u]).map(u=>u+': <b>'+x[u].map(esc).join(', ')+'</b>').join('<br>'):'<span class="mut">Bu vardiyada görev yok.</span>'}</div>`};
- return `<div class="card"><h3>Kim var?</h3><div class="form"><label>Gün<input type="date" id="bg" min="${REF}" value="${d}"></label><label>Gemi<select id="kg"><option value="">Gemi seç</option>${opts(gemiler,KG)}</select></label><label>Vardiya<select id="kv">${[['','Sabah ve gece'],['SABAH','Sabah'],['GECE','Gece']].map(([k,t])=>`<option value="${k}" ${KV===k?'selected':''}>${t}</option>`).join('')}</select></label></div>${PASIF.includes(KG)?`<p class="mut">${esc(KG)} şu an pasif.</p>`:gemiler.includes(KG)?`<p class="mut">${esc(KG)} · ${tr(d)} ${GUN[wd(d)]}</p>`+(KV?[KV]:['SABAH','GECE']).map(blok).join(''):''}</div>`}
+let CIK='';
+// O gün o gemide o vardiyada fiilen olanlar; tur: sabit | atama | excel
+function gemidekiler(d,gemi,v){const L=[];
+ SAB.forEach(x=>{if(!x.ad||x.gemi!==gemi||sabVard(x,d)!==v||(gemi==='BAYKUŞ'&&x.grup!==1))return;const y=esle(d,x.ad);if(!leave(y,d))L.push({ad:y,unvan:x.unvan,tur:'sabit',id:'',not:'sabit'})});
+ const hat=new Map(hatalilar(d).map(x=>[x.id,x.e]));
+ Object.entries(ATA[d]||{}).forEach(([id,a])=>{if(a.gemi===gemi&&a.v===v)L.push({ad:a.kisi,unvan:a.unvan,tur:'atama',id,not:(a.yerine==='—'?'izinci':a.yerine+' yerine')+(hat.has(id)?' · ⚠ '+hat.get(id):'')})});
+ IZN.forEach(p=>{const e=excelGorev(p,d);if(e&&e.gemi===gemi&&e.v===v&&!atanan(p.ad,d))L.push({ad:p.ad,unvan:p.unvan||'Gemici',tur:'excel',id:'',not:'Excel kaydı'})});
+ return L.sort((a,b)=>b.unvan.localeCompare(a.unvan,'tr')||a.ad.localeCompare(b.ad,'tr'))}
+function kimVar(d){const gemiler=[...new Set(SAB.map(s=>s.gemi))].sort((a,b)=>a.localeCompare(b,'tr'));
+ const blok=v=>{const L=gemidekiler(d,KG,v),A=gecerliIds(d).filter(n=>n.gemi===KG&&n.v===v&&!(ATA[d]||{})[n.id]);
+  return `<p><b>${AD[v]}</b></p>${L.map(x=>{const k=x.tur+'|'+x.ad+'|'+d+'|'+v;return `<div class="satir"><span><b>${esc(x.ad)}</b> <span class="mut">${esc(x.unvan)} · ${esc(x.not)}</span></span><button data-act="cikar" data-tur="${x.tur}" data-ad="${esc(x.ad)}" data-k="${esc(x.id)}" data-v="${v}">${CIK===k?'Emin misin? Tekrar bas':'Gemiden çıkar'}</button></div>`}).join('')}${A.map(gorevSatir).join('')}${L.length||A.length?'':'<span class="mut">Bu vardiyada görev yok.</span>'}`};
+ const C=Object.entries(IZIN).filter(([,z])=>z.neden==='Gemiden çıkarıldı'&&z.a<=d&&d<=z.b&&SAB.some(x=>x.gemi===KG&&x.ad===z.ad));
+ return `<div class="card"><h3>Kim var?</h3><div class="form"><label>Gün<input type="date" id="bg" min="${REF}" value="${d}"></label><label>Gemi<select id="kg"><option value="">Gemi seç</option>${opts(gemiler,KG)}</select></label><label>Vardiya<select id="kv">${[['','Sabah ve gece'],['SABAH','Sabah'],['GECE','Gece']].map(([k,t])=>`<option value="${k}" ${KV===k?'selected':''}>${t}</option>`).join('')}</select></label></div>${PASIF.includes(KG)?`<p class="mut">${esc(KG)} şu an pasif.</p>`:gemiler.includes(KG)?`<p class="mut">${esc(KG)} · ${tr(d)} ${GUN[wd(d)]}</p>`+(KV?[KV]:['SABAH','GECE']).map(blok).join('')+C.map(([id,z])=>`<p><span class="bad">${esc(z.ad)} bu gün gemiden çıkarıldı</span> <button data-act="izsil" data-k="${esc(id)}">${SIL===id?'Geri almak için tekrar bas':'Geri al'}</button></p>`).join(''):''}</div>`}
 function cizBugun(){N={};const d=BG,acik=gecerliAcik(d),G=gorevdekiler(d),hat=hatalilar(d);
  const gelmeyen=Object.entries(IZIN).filter(([,z])=>z.neden==='Gelemiyor'&&z.a<=d&&d<=z.b);
  const herkes=[...SAB.filter(s=>s.ad).map(s=>[s.ad,s.unvan]),...IZN.map(p=>[p.ad,p.unvan])].filter(([ad])=>!leave(ad,d)).sort((a,b)=>a[0].localeCompare(b[0],'tr'));
@@ -503,7 +513,7 @@ function ciz(){if(!ready.ok)return;
 async function indir(filename,data){try{await downloads.save({filename,data})}catch(e){durumYaz('İndirme yapılmadı.')}}
 const csv=(n,r)=>indir(n,'\ufeff'+r.map(x=>x.map(v=>`"${String(v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')}"`).join(';')).join('\r\n'));
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!ready.ok)return;const{tab,act,k,ad}=b.dataset;
- if(act!=='izsil'&&act!=='psil')SIL='';if(act!=='gelemiyor')SIL2='';if(act!=='takas')TAK='';
+ if(act!=='izsil'&&act!=='psil')SIL='';if(act!=='gelemiyor')SIL2='';if(act!=='cikar')CIK='';if(act!=='takas')TAK='';
  if(tab!==undefined){TAB=+tab;scrollTo(0,0)}
  else if(act==='gunekle'){const p=IZN.find(x=>x.ad===KK),d=$('gt').value,v=$('gv').value;if(!p||!d||d<REF){durumYaz('Gün seç.');return}(p.ov=p.ov||{})[d]=v;GT=d;kadroYaz('izn');gunlukYaz(p.ad+': '+tr(d)+' elle «'+v+'» yazıldı')}
  else if(act==='gunsil'){const p=IZN.find(x=>x.ad===KK);delete p.ov[k];kadroYaz('izn');gunlukYaz(p.ad+': '+tr(k)+' elle kayıt silindi')}
@@ -520,6 +530,11 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
  else if(act==='psil'){if(SIL!==k){SIL=k}else{SIL='';const[l,i]=k.split('-');if(l==='sab'){const o=SAB[+i];gunlukYaz('Kadrodan çıkarıldı: '+o.ad+' ('+o.gemi+'), kadro boş');o.ad='';delete o.evrak}else{gunlukYaz('Silindi: '+IZN[+i].ad);IZN.splice(+i,1)}kadroYaz(l)}}
  else if(act==='izc'){IZS=k}
  else if(act==='cm'){CM=k}
+ else if(act==='cikar'){const{tur,v}=b.dataset,d=BG,anahtar=tur+'|'+ad+'|'+d+'|'+v;
+  if(CIK!==anahtar)CIK=anahtar;else{CIK='';
+   if(tur==='sabit'){const k0=KURAL;KURAL=false;izinEkle(ad,d,d,'Gemiden çıkarıldı');KURAL=k0}
+   else if(tur==='atama'){const r=(ATA[d]||{})[k];if(r){delete ATA[d][k];gunlukYaz('Gemiden çıkarıldı: '+tr(d)+' '+r.gemi+' '+r.kisi);if(r.excel){delete IZN.find(p=>p.ad===r.kisi).ov[d];kadroYaz('izn')}else ataYaz(d)}}
+   else{const p=IZN.find(x=>x.ad===ad);if(p){delete p.ov[d];kadroYaz('izn');gunlukYaz('Gemiden çıkarıldı: '+tr(d)+' '+ad)}}}}
  else if(act==='gelemiyor'){if(SIL2!==ad){SIL2=ad}else{SIL2='';const k0=KURAL;KURAL=true;izinEkle(ad,BG,BG,'Gelemiyor');KURAL=k0}}
  else if(act==='gor'){SON=k;SONR=[];scrollTo(0,0)}
  else if(act==='takas'){takasYap();return}
