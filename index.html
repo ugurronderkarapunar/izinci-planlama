@@ -106,7 +106,10 @@ const hafta=()=>[...Array(7)].map((_,i)=>add(WEEK,i));
 function ihtiyac(d){const L=[];
  SAB.forEach(s=>{const bay=s.gemi==='BAYKUŞ',yapan=s.ad&&esle(d,s.ad);
   const mk=(v,neden,yer)=>L.push({id:[d,s.gemi,s.grup,s.unvan,v].join('|'),d,v,gemi:s.gemi,unvan:s.unvan,yerine:yer,neden});
-  if(bay){if(s.grup!==1)return;mk('GECE','gece sabitçisi yok','—');const z=yapan&&leave(yapan,d);if(z&&wd(d)!==0)mk('SABAH',z.neden,yapan);return}
+  if(bay){if(s.grup!==1)return;mk('GECE','gece sabitçisi yok','—');
+   // Gemiler 7/24 çalışır: sabitçiler pazar izinli, o gün gündüze izinci gerekir
+   if(wd(d)===0){mk('SABAH',s.ad?'pazar: '+s.ad+' izinli':'pazar, boş kadro','—');return}
+   const z=yapan&&leave(yapan,d);if(z)mk('SABAH',z.neden,yapan);return}
   if(s.off){const z=yapan&&leave(yapan,d);if(z&&!s.off.includes(wd(d)))mk('SABAH',z.neden,yapan);return}
   if(s.pos==null)return;const c=cyc(s.pos,d);if(c>3)return;const v=c<2?'SABAH':'GECE';
   if(!s.ad){if(BOS)mk(v,'boş kadro','—');return}
@@ -408,7 +411,7 @@ function gunluk(d){const b=BOS;BOS=true;const N2=Object.fromEntries(ihtiyac(d).m
  SAB.forEach(s=>{if(s.gemi==='BAYKUŞ'&&s.grup!==1)return;const v=sabVard(s,d);if(v!=='SABAH'&&v!=='GECE')return;const id=[d,s.gemi,s.grup,s.unvan,v].join('|');
   koy(v,s.gemi,s.unvan,!s.ad?dolu(id,'BOŞ KADRO'):leave(esle(d,s.ad),d)?dolu(id,'AÇIK ('+esle(d,s.ad)+' izinli)'):esle(d,s.ad))});
  IZN.forEach(p=>{const e=excelGorev(p,d);if(e&&!atanan(p.ad,d))koy(e.v,e.gemi,p.unvan||'Gemici',esle(d,p.ad)+' (Excel kaydı)')});
- Object.values(N2).filter(n=>n.gemi==='BAYKUŞ'&&n.v==='GECE').forEach(n=>koy('GECE',n.gemi,n.unvan,dolu(n.id,'AÇIK')));
+ Object.values(N2).filter(n=>n.gemi==='BAYKUŞ'&&(n.v==='GECE'||wd(d)===0)).forEach(n=>koy(n.v,n.gemi,n.unvan,dolu(n.id,'AÇIK')));
  const S=[['KUMKAPI 8-5','gunduz'],['KUMKAPI AKŞAM NÖBETİ','gece'],['SABAH NÖBETİ','sabahn'],['TERSANE NÖBETİ','tersane']].map(([ad,k])=>[ad,IZN.filter(p=>!atanan(p.ad,d)&&durum(p,d)===k&&!(k==='gunduz'&&TATIL.includes(d))).map(p=>esle(d,p.ad))]);
  return{V,S}}
 function metin(d){const{V,S}=gunluk(d);let t=`*NÖBET LİSTESİ ${tr(d)} ${GUN[wd(d)]}*\n`;
