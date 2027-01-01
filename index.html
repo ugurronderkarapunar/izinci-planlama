@@ -277,12 +277,25 @@ function kimVar(d){const gemiler=[...new Set(SAB.map(s=>s.gemi))].sort((a,b)=>a.
   return `<p><b>${AD[v]}</b></p>${L.map(x=>{const k=x.tur+'|'+x.ad+'|'+d+'|'+v;return `<div class="satir"><span><b>${esc(x.ad)}</b> <span class="mut">${esc(x.unvan)} · ${esc(x.not)}</span></span><button data-act="cikar" data-tur="${x.tur}" data-ad="${esc(x.ad)}" data-k="${esc(x.id)}" data-v="${v}">${CIK===k?'Emin misin? Tekrar bas':'Gemiden çıkar'}</button></div>`}).join('')}${A.map(gorevSatir).join('')}${L.length||A.length?'':'<span class="mut">Bu vardiyada görev yok.</span>'}`};
  const C=Object.entries(IZIN).filter(([,z])=>z.neden==='Gemiden çıkarıldı'&&z.a<=d&&d<=z.b&&SAB.some(x=>x.gemi===KG&&x.ad===z.ad));
  return `<div class="card"><h3>Kim var?</h3><div class="form"><label>Gün<input type="date" id="bg" min="${REF}" value="${d}"></label><label>Gemi<select id="kg"><option value="">Gemi seç</option>${opts(gemiler,KG)}</select></label><label>Vardiya<select id="kv">${[['','Sabah ve gece'],['SABAH','Sabah'],['GECE','Gece']].map(([k,t])=>`<option value="${k}" ${KV===k?'selected':''}>${t}</option>`).join('')}</select></label></div>${PASIF.includes(KG)?`<p class="mut">${esc(KG)} şu an pasif.</p>`:gemiler.includes(KG)?`<p class="mut">${esc(KG)} · ${tr(d)} ${GUN[wd(d)]}</p>`+(KV?[KV]:['SABAH','GECE']).map(blok).join('')+C.map(([id,z])=>`<p><span class="bad">${esc(z.ad)} bu gün gemiden çıkarıldı</span> <button data-act="izsil" data-k="${esc(id)}">${SIL===id?'Geri almak için tekrar bas':'Geri al'}</button></p>`).join(''):''}</div>`}
+// ---- Sabiti olmayan gemiler: boş kadrolar ve o gün yerlerine kimin gittiği ----
+const sabitsizGorev=d=>gecerliIds(d).filter(n=>n.yerine==='—');
+function sabitsizKart(d){
+ const gemiler=[...new Set(SAB.map(s=>s.gemi))].filter(g=>!PASIF.includes(g)).sort((a,b)=>a.localeCompare(b,'tr'));
+ const K=gemiler.map(g=>{const L=SAB.filter(s=>s.gemi===g),bos=L.filter(s=>!s.ad);
+   return{g,bos,hic:bos.length===L.length}}).filter(x=>x.bos.length);
+ const T=sabitsizGorev(d),acik=T.filter(n=>!(ATA[d]||{})[n.id]).length;
+ const kadro=x=>x.hic?'hiç sabiti yok':x.g==='BAYKUŞ'?'gece sabiti yok':['Kaptan','Gemici'].map(u=>{const n=x.bos.filter(s=>s.unvan===u).length;return n?n+' '+u.toLocaleLowerCase('tr'):''}).filter(Boolean).join(', ')+' kadrosu boş';
+ return `<div class="card"><h3>Sabiti olmayan gemiler: ${K.length}</h3><p class="mut">${tr(d)} ${GUN[wd(d)]} · bu güne ${T.length} görev, ${acik} açık. Günü "Kim var?" kutusundan değiştir.</p>
+ <div class="scroll"><table><tr><th>Gemi</th><th>Kadro</th><th>Vardiya</th><th>Ünvan</th><th>Giden</th></tr>${K.map(x=>{const R=T.filter(n=>n.gemi===x.g).sort((a,b)=>b.v.localeCompare(a.v)||b.unvan.localeCompare(a.unvan));
+  const bas=`<td rowspan="${R.length||1}"><b>${esc(x.g)}</b></td><td rowspan="${R.length||1}">${kadro(x)}</td>`;
+  return R.length?R.map((n,i)=>{const a=(ATA[d]||{})[n.id];return `<tr>${i?'':bas}<td>${AD[n.v]}</td><td>${n.unvan}</td><td>${a?esc(a.kisi):`<span class="bad">AÇIK</span> <button data-act="bul" data-k="${esc(x.g)}" data-v="${n.v}">Kişi bul</button>`}</td></tr>`}).join(''):`<tr>${bas}<td colspan="3" class="mut">Bu gün boş kadronun görevi yok.</td></tr>`}).join('')||'<tr><td colspan="5">Bütün kadrolar dolu.</td></tr>'}</table></div></div>`}
 function cizBugun(){N={};const d=BG,acik=gecerliAcik(d),G=gorevdekiler(d),hat=hatalilar(d);
  const gelmeyen=Object.entries(IZIN).filter(([,z])=>z.neden==='Gelemiyor'&&z.a<=d&&d<=z.b);
  const herkes=[...SAB.filter(s=>s.ad).map(s=>[s.ad,s.unvan]),...IZN.map(p=>[p.ad,p.unvan])].filter(([ad])=>!leave(ad,d)).sort((a,b)=>a[0].localeCompare(b[0],'tr'));
  const sec=id=>`<select id="${id}"><option value="">Kişi seç</option>${herkes.map(([ad,u])=>`<option value="${esc(ad)}">${esc(ad)} · ${esc(u)} · ${esc(kodAd(ad,d))}</option>`).join('')}</select>`;
  const takas=Object.entries(TAKAS).filter(([,t])=>t.d===d);
  return `${kimVar(d)}
+${sabitsizKart(d)}
  ${evrakKart()}${yedekKart()}<div class="stats"><div class="stat"><b class="${acik.length?'bad':''}">${acik.length}</b><span>açık görev</span></div><div class="stat"><b>${G.length}</b><span>görevdeki kişi</span></div><div class="stat"><b>${gelmeyen.length}</b><span>gelemeyen</span></div><div class="stat"><b class="${hat.length?'bad':''}">${hat.length}</b><span>kurala uymayan atama</span></div></div>
  ${hat.length?'<div class="card warn">Kurala uymayan atamalar var. "Gemi ataması" sayfasından kontrol et.</div>':''}
  ${otomasyon()}
@@ -534,6 +547,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
  else if(act==='psil'){if(SIL!==k){SIL=k}else{SIL='';const[l,i]=k.split('-');if(l==='sab'){const o=SAB[+i];gunlukYaz('Kadrodan çıkarıldı: '+o.ad+' ('+o.gemi+'), kadro boş');o.ad='';delete o.evrak}else{gunlukYaz('Silindi: '+IZN[+i].ad);IZN.splice(+i,1)}kadroYaz(l)}}
  else if(act==='izc'){IZS=k}
  else if(act==='cm'){CM=k}
+ else if(act==='bul'){KG=k;KV=b.dataset.v;scrollTo(0,0)}
  else if(act==='cikar'){const{tur,v}=b.dataset,d=BG,anahtar=tur+'|'+ad+'|'+d+'|'+v;
   if(CIK!==anahtar)CIK=anahtar;else{CIK='';
    if(tur==='sabit'){const k0=KURAL;KURAL=false;izinEkle(ad,d,d,'Gemiden çıkarıldı');KURAL=k0}
