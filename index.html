@@ -29,7 +29,7 @@ button{cursor:pointer}button:hover{border-color:var(--acc)}:focus-visible{outlin
 @media(max-width:700px){.gorev{grid-template-columns:1fr}}
 .gemi{font-weight:600}.chip{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--soft);border:1px solid var(--line);margin-right:4px}
 .chip.g{background:var(--sea);border-color:var(--sea);color:#fff}.ad{margin:2px 6px 2px 0}.atandi{color:var(--ok);font-weight:600;margin-right:10px}
-.mut{color:var(--mut)}.bad{color:var(--bad);font-weight:600}
+.mut{color:var(--mut)}.f-hi td,.f-tatil td{color:var(--mut)}.f-gorev td{background:rgba(46,160,67,.14)}.bad{color:var(--bad);font-weight:600}
 .scroll{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:14px}
 table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top;white-space:nowrap}th{background:var(--soft);font-weight:600}
 .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end}label{display:grid;gap:4px;font-size:12px;color:var(--mut)}
@@ -400,8 +400,28 @@ function dagilimKart(){const{aylar,R,ort}=dagilim();
 function cizMes(){const R=mesai(),giden=R.filter(r=>r.L.length).length,top=R.reduce((x,r)=>x+r.saat,0);
  const num=(id,v)=>`<input type="number" min="0" step="0.5" id="${id}" value="${v??''}" placeholder="saat">`;
  return `<div class="card"><h3>Görev başına mesai saati</h3><div class="form"><label>Bir sabah görevi${num('ms',SAAT.SABAH)}</label><label>Bir gece görevi${num('mg',SAAT.GECE)}</label></div>${SAAT.SABAH==null||SAAT.GECE==null?'<p class="bad">Saatleri yaz. Yazılmayan vardiya 0 saat sayılır.</p>':'<p class="mut">Farklı süren bir görevin saatini aşağıda kişinin adını açıp değiştirebilirsin.</p>'}</div>
+ ${fisKart()}
  <div class="card"><div class="form"><label>Başlangıç<input type="date" id="ma" min="${REF}" value="${MA}"></label><label>Bitiş<input type="date" id="mb" min="${REF}" value="${MB}"></label><label>Ünvan<select id="mu">${unvanOpt(MU)}</select></label><button class="p" data-act="mcsv">Excel’e indir</button></div><p class="mut">Gemiye giden ${giden} kişi, gitmeyen ${R.length-giden} kişi · toplam ${sy(top)} saat. En az saati olan en üstte. Sitede yapılan atamalar sayılır, ileri tarihli olanlar da dahildir.</p></div>
  <div class="scroll"><table><tr><th>İzinci</th><th>Ünvan</th><th>Sabah</th><th>Gece</th><th>Toplam görev</th><th>Resmi tatilde</th><th>Mesai saati</th></tr>${R.map(r=>`<tr><td><button class="hz" data-act="mac" data-k="${esc(r.ad)}" aria-expanded="${MAC===r.ad}">${MAC===r.ad?'▾':'▸'} ${esc(r.ad)}</button></td><td>${esc(r.unvan)}</td><td>${r.s}</td><td>${r.g}</td><td>${r.L.length}</td><td>${r.t}</td><td><b>${sy(r.saat)}</b></td></tr>`+(MAC===r.ad?`<tr><td colspan="7">${r.L.map(a=>`<div>${tr(a.d)} ${AD[a.v]} · ${esc(a.gemi)}${a.yerine==='—'?'':' ('+esc(a.yerine)+' yerine)'} <input type="number" min="0" step="0.5" class="st" id="st-${esc(idA(a))}" data-saat="${esc(idA(a))}" data-d="${a.d}" value="${saatA(a)}" aria-label="saat"> saat</div>`).join('')||'<span class="mut">Bu tarihlerde gemiye gitmedi.</span>'}</td></tr>`:'')).join('')}</table></div>`+dagilimKart()}
+// ---- Mesai fişi: kişinin ay içindeki her günü ----
+let FK='',FA='';
+const ayGunleri=m=>{const L=[];for(let d=m+'-01';d.startsWith(m);d=add(d,1))if(d>=REF)L.push(d);return L};
+const fisAylar=()=>{const L=[];for(let d=REF;L.length<14;d=add(d.slice(0,7)+'-28',7))L.push(d.slice(0,7));return L};
+function fisGunu(p,d){const L=tum().filter(a=>a.d===d&&esle(d,a.kisi)===p.ad);
+ if(L.length){const saat=L.reduce((t,a)=>t+saatA(a),0);
+  return{tur:'gorev',saat,mesai:sy(saat)+' saat',not:L.map(a=>a.gemi+' '+AD[a.v].toLocaleLowerCase('tr')+(a.yerine==='—'?'':' ('+a.yerine+' yerine)')).join(', ')+(TATIL.includes(d)?' · resmi tatil':'')+(d>bugun()?' · planlanan':'')}}
+ let k=durum(p,d);if(k==='gunduz'&&TATIL.includes(d))k='tatil';
+ if(k==='hi')return{tur:'hi',saat:0,mesai:'Hafta tatili',not:''};
+ if(k==='izin')return{tur:'izin',saat:0,mesai:'İzinli',not:(izinKaydi(esle(d,p.ad),d)||{}).neden||''};
+ if(k==='tatil')return{tur:'tatil',saat:0,mesai:'Resmi tatil',not:''};
+ return{tur:'bos',saat:0,mesai:'Boş',not:{vc:'Vardiya çıkışı',gunduz:'Kumkapı 8-5',gece:'Kumkapı akşam nöbeti',sabahn:'Sabah nöbeti',tersane:'Tersane nöbeti',m24:'24 saat',gemide:p.ov[d]||''}[k]||''}}
+function fis(p,m){const G=ayGunleri(m).map(d=>({d,...fisGunu(p,d)})),say=t=>G.filter(x=>x.tur===t).length;
+ return{G,ozet:'Toplam '+sy(G.reduce((t,x)=>t+x.saat,0))+' saat · '+say('gorev')+' gün görev · '+say('bos')+' gün boş · '+say('hi')+' gün hafta tatili · '+say('izin')+' gün izin · '+say('tatil')+' gün resmi tatil'}}
+const fisTablo=G=>`<table><tr><th>Tarih</th><th>Gün</th><th>Mesai</th><th>Açıklama</th></tr>${G.map(x=>`<tr class="f-${x.tur}"><td>${tr(x.d).slice(0,5)}</td><td>${GUN[wd(x.d)]}</td><td>${x.tur==='gorev'?'<b>'+x.mesai+'</b>':x.mesai}</td><td>${esc(x.not)}</td></tr>`).join('')}</table>`;
+const fisKisiler=()=>IZN.filter(p=>!MU||p.unvan===MU).slice().sort((a,b)=>a.ad.localeCompare(b.ad,'tr'));
+function fisKart(){const K=fisKisiler(),p=K.find(x=>x.ad===FK);if(!FA)FA=bugun().slice(0,7);const f=p&&fis(p,FA);
+ return `<div class="card"><h3>Mesai fişi</h3><div class="form"><label>Kişi<select id="fk"><option value="">Kişi seç</option>${opts(K.map(x=>x.ad),p?FK:'')}</select></label><label>Ay<select id="fa">${fisAylar().map(m=>`<option value="${m}" ${m===FA?'selected':''}>${ayBaslik(m)}</option>`).join('')}</select></label>${p?'<button class="p" data-act="fyaz">Bu fişi indir (yazdır)</button>':''}<button data-act="fhep">Herkesin fişi (yazdır)</button><button data-act="fcsv">Aylık puantaj (Excel)</button></div>${f?`<p><b>${esc(p.ad)}</b> · ${ayBaslik(FA)}<br><span class="mut">${f.ozet}</span></p><div class="scroll">${fisTablo(f.G)}</div>`:'<p class="mut">Kişi seçince ayın her günü görünür.</p>'}</div>`}
+const fisBelge=K=>`<!DOCTYPE html><html lang="tr"><meta charset="utf-8"><title>Mesai fişi ${ayBaslik(FA)}</title><style>body{font:11px/1.25 Arial,sans-serif;margin:10mm}section{break-after:page}section:last-child{break-after:auto}h2{font-size:15px;margin:0 0 2px}p{margin:2px 0 6px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:2px 5px;text-align:left}.f-hi td,.f-tatil td{background:#eee}@media print{body{margin:0}}</style><body>${K.map(p=>{const f=fis(p,FA);return `<section><h2>Mesai fişi · ${esc(p.ad)}</h2><p>${esc(p.unvan||'')} · ${ayBaslik(FA)}<br>${f.ozet}</p>${fisTablo(f.G)}<p style="margin-top:18px">Personel imza: ________________ &nbsp;&nbsp; Amir imza: ________________</p></section>`}).join('')}</body></html>`;
 const idA=a=>Object.entries(ATA[a.d]).find(([,v])=>v===a)[0];
 
 // Günlük nöbetçi listesi
@@ -505,6 +525,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
  else if(act==='takas'){takasYap();return}
  else if(act==='tsil'){gunlukYaz('Takas geri alındı: '+tr(TAKAS[k].d)+' '+TAKAS[k].a+' ⇄ '+TAKAS[k].b);delete TAKAS[k];yaz(()=>db.doc('takas/'+k).delete())}
  else if(act==='mac'){MAC=MAC===k?'':k}
+ else if(act==='fyaz'||act==='fhep'){if(!downloads){durumYaz('İndirme bu görünümde kullanılamıyor.');return}const K=fisKisiler().filter(p=>act==='fhep'||p.ad===FK);return indir('mesai_fisi_'+(act==='fhep'?'herkes':FK)+'_'+FA+'.html',fisBelge(K))}
+ else if(act==='fcsv'){if(!downloads){durumYaz('İndirme bu görünümde kullanılamıyor.');return}const G=ayGunleri(FA);return csv('puantaj_'+FA+'.csv',[['İzinci','Ünvan',...G.map(tr),'Toplam saat'],...fisKisiler().map(p=>{const f=fis(p,FA);return[p.ad,p.unvan||'',...f.G.map(x=>x.tur==='gorev'?sy(x.saat):x.mesai),sy(f.G.reduce((t,x)=>t+x.saat,0))]})])}
  else if(act==='mcsv'){if(!downloads){durumYaz('İndirme bu görünümde kullanılamıyor.');return}const R=mesai();return csv('mesai.csv',[['İzinci','Ünvan','Sabah','Gece','Toplam görev','Resmi tatilde','Mesai saati','Gittiği günler'],...R.map(r=>[r.ad,r.unvan,r.s,r.g,r.L.length,r.t,sy(r.saat),r.L.map(a=>tr(a.d)+' '+AD[a.v]+' '+a.gemi).join(', ')])])}
  else if(act==='yac'){YAC.has(k)?YAC.delete(k):YAC.add(k)}
  else if(act==='ycsv'){if(!downloads){durumYaz('İndirme bu görünümde kullanılamıyor.');return}return csv('yillik_plan_2027.csv',[['Personel','Gemi','Ünvan',...YILGUN.map(tr)],...kisiler().map(x=>[x.ad,x.yer,x.unvan,...YILGUN.map(x.kod)])])}
@@ -562,6 +584,8 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
  else if(t.id==='ma'){MA=t.value||MA;if(MB<MA)MB=MA}
  else if(t.id==='mb'){MB=t.value||MB;if(MB<MA)MA=MB}
  else if(t.id==='mu')MU=t.value;
+ else if(t.id==='fk')FK=t.value;
+ else if(t.id==='fa')FA=t.value;
  else if(t.id==='gu')GU=t.value;
  else if(t.id==='ga'){const n=gunler().length;GA=!t.value?GA:t.value<REF?REF:t.value;if(GB<GA)GB=add(GA,n-1);if(gunler().at(-1)<GB)GB=add(GA,61)}
  else if(t.id==='gb'){GB=t.value||GB;if(GB<REF)GB=REF;if(GB<GA)GA=GB;if(gunler().at(-1)<GB)GB=add(GA,61)}
