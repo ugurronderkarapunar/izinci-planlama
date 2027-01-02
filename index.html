@@ -307,9 +307,17 @@ ${sabitsizKart(d)}
  <div class="card"><h3>Takas</h3><p class="mut">Seçtiğin iki kişi yalnızca ${tr(d)} günü birbirinin görevini yapar.</p><div class="form"><label>Birinci kişi${sec('ta')}</label><label>İkinci kişi${sec('tb')}</label><button class="p" data-act="takas">Takas et</button></div><p class="bad" id="thata"></p>${takas.map(([id,t])=>`<p>${esc(t.a)} ⇄ ${esc(t.b)} <button data-act="tsil" data-k="${id}">Takası geri al</button></p>`).join('')}</div>
  <div class="card"><h3>WhatsApp metni</h3><button class="p" data-act="kopyala">Metni kopyala</button> ${downloads?'<button data-act="yazdir">Yazdırılabilir listeyi indir</button>':''}<p class="mut" id="kop"></p><textarea id="mt" readonly rows="14">${esc(metin(d))}</textarea></div>`}
 const gecerliAcik=d=>ihtiyac(d).filter(n=>!(ATA[d]||{})[n.id]);
+// ---- 10 gün ve üzeri yıllık izin: her kayıt tek başına sayılır, kısa izinler birleştirilmez ----
+const UZUN=10;let UY='';
+const uzunIzinler=y=>Object.values(IZIN).filter(z=>z.neden==='Yıllık izin'&&z.a.startsWith(y)).map(z=>({...z,gun:day(z.b)-day(z.a)+1})).filter(z=>z.gun>=UZUN).sort((a,b)=>a.a.localeCompare(b.a)||a.ad.localeCompare(b.ad,'tr'));
+const tumKisiler=()=>[...SAB.filter(s=>s.ad).map(s=>({ad:s.ad,unvan:s.unvan,yer:s.gemi})),...IZN.map(p=>({ad:p.ad,unvan:p.unvan||'',yer:'İzinci'}))].sort((a,b)=>a.ad.localeCompare(b.ad,'tr'));
+function uzunKart(){if(!UY)UY=bugun().slice(0,4);const L=uzunIzinler(UY),K=tumKisiler(),kim=ad=>K.find(x=>x.ad===ad)||{unvan:'',yer:''},aldi=new Set(L.map(z=>z.ad)),yok=K.filter(x=>!aldi.has(x.ad));
+ return `<div class="card"><h3>${UY}: ${UZUN} gün ve üzeri yıllık izne çıkanlar (${aldi.size} kişi)</h3><div class="form"><label>Yıl<select id="uy">${['2027','2028'].map(y=>`<option ${y===UY?'selected':''}>${y}</option>`).join('')}</select></label>${downloads&&L.length?'<button data-act="ucsv">Excel’e indir</button>':''}</div><p class="mut">Yalnız tek kayıtta kesintisiz ${UZUN} gün ve üzeri "Yıllık izin" sayılır. İleri tarihli izinler de listededir.</p>
+ ${L.length?`<div class="scroll"><table><tr><th>Personel</th><th>Ünvan</th><th>Gemi</th><th>Başlangıç</th><th>Bitiş</th><th>Gün</th></tr>${L.map(z=>`<tr><td>${esc(z.ad)}</td><td>${esc(kim(z.ad).unvan)}</td><td>${esc(kim(z.ad).yer)}</td><td>${tr(z.a)}</td><td>${tr(z.b)}</td><td><b>${z.gun}</b></td></tr>`).join('')}</table></div>`:'<p class="mut">Henüz yok.</p>'}
+ <details><summary>Henüz çıkmayanlar (${yok.length} kişi)</summary><p>${yok.map(x=>`${esc(x.ad)} <span class="mut">${esc(x.yer)}</span>`).join('<br>')}</p></details></div>`}
 function cizIzin(){return sonKart()+`<div class="card"><h3>İzin ekle</h3><div class="form"><label>Ara (ad ya da gemi)<input id="iara" autocomplete="off" placeholder="örn. Haliç 1"></label><label style="grid-column:1/-1">Personel<select id="iad" size="10">${kisiOpts('')}</select></label>
  <label>Başlangıç<input type="date" id="ia"></label><label>Bitiş<input type="date" id="ib"></label><label>Neden<select id="in">${opts(['Yıllık izin','Rapor','Mazeret izni','İdari izin','İzinli'])}</select></label><label><span><input type="checkbox" id="kural" ${KURAL?'checked':''}> İzni hafta iznine kadar uzat (kural)</span></label><button class="p" data-act="izin">İzni kaydet</button></div><p class="bad" id="hata"></p><div id="onizle"></div>${BILGI?`<p class="atandi">${esc(BILGI)}</p>`:''}</div>
- <div class="scroll"><table><tr><th>Personel</th><th>Başlangıç</th><th>Bitiş</th><th>Neden</th><th></th></tr>${Object.entries(IZIN).sort((a,b)=>b[1].a.localeCompare(a[1].a)).map(([id,z])=>`<tr><td>${esc(z.ad)}</td><td>${tr(z.a)}</td><td>${tr(z.b)}</td><td>${esc(z.neden)}</td><td>${SAB.some(s=>s.ad===z.ad)?`<button data-act="gor" data-k="${esc(id)}">Aday seç</button> `:''}<button data-act="izsil" data-k="${esc(id)}">${SIL===id?'Silmek için tekrar bas':'Sil'}</button></td></tr>`).join('')}</table></div>`}
+ <div class="scroll"><table><tr><th>Personel</th><th>Başlangıç</th><th>Bitiş</th><th>Neden</th><th></th></tr>${Object.entries(IZIN).sort((a,b)=>b[1].a.localeCompare(a[1].a)).map(([id,z])=>`<tr><td>${esc(z.ad)}</td><td>${tr(z.a)}</td><td>${tr(z.b)}</td><td>${esc(z.neden)}</td><td>${SAB.some(s=>s.ad===z.ad)?`<button data-act="gor" data-k="${esc(id)}">Aday seç</button> `:''}<button data-act="izsil" data-k="${esc(id)}">${SIL===id?'Silmek için tekrar bas':'Sil'}</button></td></tr>`).join('')}</table></div>`+uzunKart()}
 const SAT=[['Kumkapı 8-5','gunduz'],['Kumkapı akşam nöbeti','gece'],['Kumkapı sabah nöbeti','sabahn'],['Tersane nöbeti','tersane'],['Gemiye giden','gemide'],['Meydancı 24','m24'],['Resmi tatil','tatil'],['İzinli','izin'],['Vardiya çıkışı','vc'],['Hafta izni','hi'],['Elle planlanacak','elle'],['Bilgi yok','yok']];
 function kumkapi(){const H=hafta();return{H,R:SAT.map(([ad,k])=>[ad,H.map(d=>IZN.filter(p=>{let s=atanan(p.ad,d)?'gemide':durum(p,d);if(s==='gunduz'&&TATIL.includes(d)&&p.ov[d]!=='8-5')s='tatil';return s===k}).map(p=>esle(d,p.ad)))])}}
 // Kumkapı'da her ismin altında kim olduğu yazar
@@ -567,6 +575,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
  else if(act==='yizn'||act==='ysab'||act==='ygemi'){ekle(act);return}
  else if(act==='psil'){if(SIL!==k){SIL=k}else{SIL='';const[l,i]=k.split('-');if(l==='sab'){const o=SAB[+i];gunlukYaz('Kadrodan çıkarıldı: '+o.ad+' ('+o.gemi+'), kadro boş');o.ad='';delete o.evrak}else{gunlukYaz('Silindi: '+IZN[+i].ad);IZN.splice(+i,1)}kadroYaz(l)}}
  else if(act==='izc'){IZS=k}
+ else if(act==='ucsv'){return csv('yillik_izin_10_gun_'+UY+'.csv',[['Personel','Ünvan','Gemi','Başlangıç','Bitiş','Gün'],...uzunIzinler(UY).map(z=>{const k=tumKisiler().find(x=>x.ad===z.ad)||{};return[z.ad,k.unvan||'',k.yer||'',tr(z.a),tr(z.b),z.gun]})])}
  else if(act==='cm'){CM=k}
  else if(act==='bul'){KG=k;KV=b.dataset.v;scrollTo(0,0)}
  else if(act==='cikar'){const{tur,v}=b.dataset,d=BG,anahtar=tur+'|'+ad+'|'+d+'|'+v;
@@ -641,6 +650,7 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
  else if(t.id==='mb'){MB=t.value||MB;if(MB<MA)MA=MB}
  else if(t.id==='mu')MU=t.value;
  else if(t.id==='fk')FK=t.value;
+ else if(t.id==='uy')UY=t.value;
  else if(t.id==='fa')FA=t.value;
  else if(t.id==='gu')GU=t.value;
  else if(t.id==='ga'){const n=gunler().length;GA=!t.value?GA:t.value<REF?REF:t.value;if(GB<GA)GB=add(GA,n-1);if(gunler().at(-1)<GB)GB=add(GA,61)}
