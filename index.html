@@ -317,7 +317,32 @@ function uzunKart(){if(!UY)UY=bugun().slice(0,4);const L=uzunIzinler(UY),K=tumKi
  return `<div class="card"><h3>${UY}: ${UZUN} gün ve üzeri yıllık izne çıkanlar (${aldi.size} kişi)</h3><div class="form"><label>Yıl<select id="uy">${['2027','2028'].map(y=>`<option ${y===UY?'selected':''}>${y}</option>`).join('')}</select></label>${downloads&&L.length?'<button data-act="ucsv">Excel’e indir</button>':''}</div><p class="mut">Yalnız tek kayıtta kesintisiz ${UZUN} gün ve üzeri "Yıllık izin" sayılır. İleri tarihli izinler de listededir.</p>
  ${L.length?`<div class="scroll"><table><tr><th>Personel</th><th>Ünvan</th><th>Gemi</th><th>Başlangıç</th><th>Bitiş</th><th>Gün</th></tr>${L.map(z=>`<tr><td>${esc(z.ad)}</td><td>${esc(kim(z.ad).unvan)}</td><td>${esc(kim(z.ad).yer)}</td><td>${tr(z.a)}</td><td>${tr(z.b)}</td><td><b>${z.gun}</b></td></tr>`).join('')}</table></div>`:'<p class="mut">Henüz yok.</p>'}
  <details><summary>Henüz çıkmayanlar (${yok.length} kişi)</summary><p>${yok.map(x=>`${esc(x.ad)} <span class="mut">${esc(x.yer)}</span>`).join('<br>')}</p></details></div>`}
-function cizIzin(){return sonKart()+`<div class="card"><h3>İzin ekle</h3><div class="form"><label>Ara (ad ya da gemi)<input id="iara" autocomplete="off" placeholder="örn. Haliç 1"></label><label style="grid-column:1/-1">Personel<select id="iad" size="10">${kisiOpts('')}</select></label>
+// ---- İzin kapasitesi: o günün görevleri karşılandıktan sonra boşta kalan izinci sayısı kadar izin verilebilir ----
+let KD='',KN=2;try{const v=localStorage.getItem('nobetEnAz');if(v!==null)KN=+v}catch(e){}
+function kapasite(d){const b=BOS;BOS=true;const acik=ihtiyac(d).filter(n=>!(ATA[d]||{})[n.id]);BOS=b;
+ const R={d,nobet:geceGemici(d).length};
+ for(const unvan of ['Gemici','Kaptan'])for(const v of ['SABAH','GECE']){const es=new Map();
+  // en büyük eşleştirme: bir kişi tek göreve, kurallar (engel) aynen geçerli
+  const yerlestir=(n,gor)=>IZN.some(p=>{if(gor.has(p.ad)||engel(p,n))return false;gor.add(p.ad);const m=es.get(p.ad);if(!m||yerlestir(m,gor)){es.set(p.ad,n);return true}return false});
+  const G=acik.filter(n=>n.unvan===unvan&&n.v===v),dolan=G.filter(n=>yerlestir(n,new Set())).length;
+  const uygun=IZN.filter(p=>!engel(p,{id:d+'|?',d,v,gemi:'',unvan,yerine:'—'})).map(p=>p.ad);
+  let bos=0;if(dolan===G.length)while(bos<uygun.length&&yerlestir({id:d+'|?'+bos,d,v,gemi:'',unvan,yerine:'—'},new Set()))bos++;
+  R[unvan+v]={bos,acik:G.length-dolan,gorev:G.length,yedek:uygun.filter(a=>!es.has(a)||es.get(a).id.includes('|?'))}}
+ // gece izni Kumkapı nöbetinden kişi eksiltir: nöbette en az KN kişi kalsın
+ const gg=R.GemiciGECE;R.gece=Math.max(0,Math.min(gg.bos,R.nobet-(gg.gorev-gg.acik)-KN));
+ R.sabah=R.GemiciSABAH.bos;R.kaptan=R.KaptanSABAH.bos+R.KaptanGECE.bos;
+ R.acik=['GemiciSABAH','GemiciGECE','KaptanSABAH','KaptanGECE'].reduce((t,k)=>t+R[k].acik,0);
+ return R}
+function kapKart(){const d=KD||bugun(),x=kapasite(d),G=[...Array(14)].map((_,i)=>kapasite(add(d,i)));
+ const say=n=>n?`<b>${n}</b>`:'<span class="bad">0</span>';
+ const blok=(ad,n,k)=>`<p><b>${ad}: ${say(n)} kişi</b>${x[k].yedek.length?`<br><span class="mut">Boşta: ${x[k].yedek.map(esc).join(', ')}</span>`:''}${x[k].acik?`<br><span class="bad">${x[k].acik} görev zaten açık, izin verme.</span>`:''}</p>`;
+ return `<div class="card"><h3>İzin kapasitesi: ${tr(d).slice(0,5)} ${GUN[wd(d)]}</h3><div class="form"><label>Gün<input type="date" id="kapd" min="${REF}" value="${d}"></label><label>Gece nöbetinde en az kalsın<input type="number" id="kapn" min="0" max="20" value="${KN}"></label></div>
+ ${blok('Sabah, gemici',x.sabah,'GemiciSABAH')}${blok('Gece, gemici',x.gece,'GemiciGECE')}
+ <p class="mut">Kumkapı gece nöbetine uygun ${x.nobet} gemici var.${x.GemiciGECE.bos>x.gece?` Nöbeti ${KN} kişinin altına düşürürsen geceye ${x.GemiciGECE.bos} izin verilebilir.`:''}</p>
+ <p><b>Kaptan: ${say(x.kaptan)} kişi</b>${x.kaptan?'':' <span class="mut">(yerine gidecek boşta izinci kaptan yok)</span>'}${x.KaptanSABAH.acik+x.KaptanGECE.acik?`<br><span class="bad">${x.KaptanSABAH.acik+x.KaptanGECE.acik} kaptan görevi zaten açık.</span>`:''}</p>
+ <div class="scroll"><table><tr><th>Gün</th><th>Sabah gemici</th><th>Gece gemici</th><th>Kaptan</th><th>Açık görev</th></tr>${G.map(g=>`<tr><td>${tr(g.d).slice(0,5)} ${GUN[wd(g.d)]}</td><td>${say(g.sabah)}</td><td>${say(g.gece)}</td><td>${say(g.kaptan)}</td><td>${g.acik?`<span class="bad">${g.acik}</span>`:'0'}</td></tr>`).join('')}</table></div>
+ <p class="mut">Sayılar tek günlüktür: birkaç günlük izinde her güne bak. İzinciye izin verirsen de bu sayıdan düşer. Girilmemiş izin ve nöbetler hesaba katılamaz.</p></div>`}
+function cizIzin(){return sonKart()+kapKart()+`<div class="card"><h3>İzin ekle</h3><div class="form"><label>Ara (ad ya da gemi)<input id="iara" autocomplete="off" placeholder="örn. Haliç 1"></label><label style="grid-column:1/-1">Personel<select id="iad" size="10">${kisiOpts('')}</select></label>
  <label>Başlangıç<input type="date" id="ia"></label><label>Bitiş<input type="date" id="ib"></label><label>Neden<select id="in">${opts(['Yıllık izin','Rapor','Mazeret izni','İdari izin','İzinli'])}</select></label><label><span><input type="checkbox" id="kural" ${KURAL?'checked':''}> İzni hafta iznine kadar uzat (kural)</span></label><button class="p" data-act="izin">İzni kaydet</button></div><p class="bad" id="hata"></p><div id="onizle"></div>${BILGI?`<p class="atandi">${esc(BILGI)}</p>`:''}</div>
  <div class="scroll"><table><tr><th>Personel</th><th>Başlangıç</th><th>Bitiş</th><th>Neden</th><th></th></tr>${Object.entries(IZIN).sort((a,b)=>b[1].a.localeCompare(a[1].a)).map(([id,z])=>`<tr><td>${esc(z.ad)}</td><td>${tr(z.a)}</td><td>${tr(z.b)}</td><td>${esc(z.neden)}</td><td>${SAB.some(s=>s.ad===z.ad)?`<button data-act="gor" data-k="${esc(id)}">Aday seç</button> `:''}<button data-act="izsil" data-k="${esc(id)}">${SIL===id?'Silmek için tekrar bas':'Sil'}</button></td></tr>`).join('')}</table></div>`+uzunKart()}
 const SAT=[['Kumkapı 8-5','gunduz'],['Kumkapı akşam nöbeti','gece'],['Kumkapı sabah nöbeti','sabahn'],['Tersane nöbeti','tersane'],['Gemiye giden','gemide'],['Meydancı 24','m24'],['Resmi tatil','tatil'],['İzinli','izin'],['Vardiya çıkışı','vc'],['Hafta izni','hi'],['Elle planlanacak','elle'],['Bilgi yok','yok']];
@@ -652,6 +677,8 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
  else if(t.id==='mb'){MB=t.value||MB;if(MB<MA)MA=MB}
  else if(t.id==='mu')MU=t.value;
  else if(t.id==='fk')FK=t.value;
+ else if(t.id==='kapd')KD=t.value>=REF?t.value:'';
+ else if(t.id==='kapn'){KN=Math.max(0,Math.floor(+t.value)||0);try{localStorage.setItem('nobetEnAz',KN)}catch(e){}}
  else if(t.id==='uy')UY=t.value;
  else if(t.id==='fa')FA=t.value;
  else if(t.id==='gu')GU=t.value;
