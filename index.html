@@ -216,7 +216,7 @@ function gorevdekiler(d){const L=[];
  SAB.forEach(s=>{if(PASIF.includes(s.gemi))return;if(!s.ad||leave(esle(d,s.ad),d)||(s.gemi==='BAYKUŞ'&&s.grup!==1))return;const v=sabVard(s,d);if(v==='SABAH'||v==='GECE')L.push({ad:esle(d,s.ad),yer:s.gemi,v:AD[v],unvan:s.unvan})});
  IZN.forEach(p=>{if(leave(esle(d,p.ad),d))return;const a=atanan(p.ad,d);let k=a?null:durum(p,d);if(k==='gunduz'&&TATIL.includes(d)&&p.ov[d]!=='8-5')k='tatil';
   const e=!a&&excelGorev(p,d);if(e){L.push({ad:esle(d,p.ad),yer:e.gemi,v:AD[e.v],unvan:p.unvan||''});return}
-  const yer=a?a.gemi:{gunduz:'Kumkapı 8-5',gece:'Kumkapı akşam nöbeti',sabahn:'Sabah nöbeti',tersane:'Tersane nöbeti'}[k];
+  const yer=a?a.gemi:{gunduz:'Kumkapı 8-5',gece:'Kumkapı akşam nöbeti',sabahn:'Kumkapı sabah nöbeti',tersane:'Tersane nöbeti'}[k];
   if(yer)L.push({ad:esle(d,p.ad),yer,v:a?AD[a.v]:'',unvan:p.unvan||''})});
  return L.sort((a,b)=>a.yer.localeCompare(b.yer,'tr')||a.v.localeCompare(b.v))}
 const dinlenme=(ad,d,yeni)=>{const gunduz=k=>/(Sabah|8-5)$/.test(k),gece=k=>/Gece$/.test(k);
@@ -310,18 +310,18 @@ const gecerliAcik=d=>ihtiyac(d).filter(n=>!(ATA[d]||{})[n.id]);
 function cizIzin(){return sonKart()+`<div class="card"><h3>İzin ekle</h3><div class="form"><label>Ara (ad ya da gemi)<input id="iara" autocomplete="off" placeholder="örn. Haliç 1"></label><label style="grid-column:1/-1">Personel<select id="iad" size="10">${kisiOpts('')}</select></label>
  <label>Başlangıç<input type="date" id="ia"></label><label>Bitiş<input type="date" id="ib"></label><label>Neden<select id="in">${opts(['Yıllık izin','Rapor','Mazeret izni','İdari izin','İzinli'])}</select></label><label><span><input type="checkbox" id="kural" ${KURAL?'checked':''}> İzni hafta iznine kadar uzat (kural)</span></label><button class="p" data-act="izin">İzni kaydet</button></div><p class="bad" id="hata"></p><div id="onizle"></div>${BILGI?`<p class="atandi">${esc(BILGI)}</p>`:''}</div>
  <div class="scroll"><table><tr><th>Personel</th><th>Başlangıç</th><th>Bitiş</th><th>Neden</th><th></th></tr>${Object.entries(IZIN).sort((a,b)=>b[1].a.localeCompare(a[1].a)).map(([id,z])=>`<tr><td>${esc(z.ad)}</td><td>${tr(z.a)}</td><td>${tr(z.b)}</td><td>${esc(z.neden)}</td><td>${SAB.some(s=>s.ad===z.ad)?`<button data-act="gor" data-k="${esc(id)}">Aday seç</button> `:''}<button data-act="izsil" data-k="${esc(id)}">${SIL===id?'Silmek için tekrar bas':'Sil'}</button></td></tr>`).join('')}</table></div>`}
-const SAT=[['Kumkapı 8-5','gunduz'],['Kumkapı akşam nöbeti','gece'],['Sabah nöbeti (özel)','sabahn'],['Tersane nöbeti','tersane'],['Gemiye giden','gemide'],['Meydancı 24','m24'],['Resmi tatil','tatil'],['İzinli','izin'],['Vardiya çıkışı','vc'],['Hafta izni','hi'],['Elle planlanacak','elle'],['Bilgi yok','yok']];
+const SAT=[['Kumkapı 8-5','gunduz'],['Kumkapı akşam nöbeti','gece'],['Kumkapı sabah nöbeti','sabahn'],['Tersane nöbeti','tersane'],['Gemiye giden','gemide'],['Meydancı 24','m24'],['Resmi tatil','tatil'],['İzinli','izin'],['Vardiya çıkışı','vc'],['Hafta izni','hi'],['Elle planlanacak','elle'],['Bilgi yok','yok']];
 function kumkapi(){const H=hafta();return{H,R:SAT.map(([ad,k])=>[ad,H.map(d=>IZN.filter(p=>{let s=atanan(p.ad,d)?'gemide':durum(p,d);if(s==='gunduz'&&TATIL.includes(d)&&p.ov[d]!=='8-5')s='tatil';return s===k}).map(p=>esle(d,p.ad)))])}}
 // Kumkapı'da her ismin altında kim olduğu yazar
 function kimlik(ad){const p=IZN.find(x=>x.ad===ad),k=p||SAB.find(x=>x.ad===ad);if(!k)return `<div>${esc(ad)}</div>`;
  const tip=!p?k.gemi+' sabiti':p.tip==='dongu'?'2 gündüz 2 gece':p.tip==='gunduz'?'sadece gündüz, izin günü '+GUN[p.off]:p.tip==='evrak'?'evrakı eksik, gemiye çıkamaz':TIP[p.tip];
  return `<div class="kim"><b>${esc(ad)}</b><br><span class="mut">${esc(k.unvan||'ünvan yok')} · ${esc(tip)}</span></div>`}
 // ---- Kumkapı'ya elle personel ekleme ----
-const EKT={'8-5':'Kumkapı 8-5','Akşam nöbet':'Kumkapı akşam nöbeti'};
+const EKT={'8-5':'Kumkapı 8-5','Sabah nöbet':'Kumkapı sabah nöbeti','Akşam nöbet':'Kumkapı akşam nöbeti'};
 let EKM='',EKO='';
 function ekKart(){const L=IZN.flatMap(p=>Object.entries(p.ov||{}).filter(([d,v])=>d>=bugun()&&EKT[v]).map(([d,v])=>({d,v,ad:p.ad}))).sort((a,b)=>a.d.localeCompare(b.d)||a.ad.localeCompare(b.ad,'tr'));
  return `<div class="card"><h3>Kumkapı’ya elle personel ekle</h3><div class="form"><label>Personel<select id="eka"><option value="">Kişi seç</option>${opts(IZN.map(p=>p.ad).sort((a,b)=>a.localeCompare(b,'tr')),'')}</select></label><label>Nereye<select id="ekt">${Object.entries(EKT).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label><label>İlk gün<input type="date" id="ek1" min="${REF}" value="${bugun()}"></label><label>Son gün<input type="date" id="ek2" min="${REF}" value=""></label><button class="p" data-act="kekle">${EKO?'Yine de ekle':'Ekle'}</button></div><p class="mut">Tek gün için "Son gün" boş kalabilir.</p>${EKM?`<p class="${EKO||EKM.startsWith('Eklenmedi')?'bad':''}">${esc(EKM)}</p>`:''}
- <p><b>Elle eklenenler</b></p><p>${L.map(x=>`<button class="ad" data-act="ksil" data-ad="${esc(x.ad)}" data-k="${x.d}" title="Kaldır">${tr(x.d).slice(0,5)} ${esc(x.ad)} · ${x.v==='8-5'?'8-5':'akşam nöbeti'} ×</button>`).join('')||'<span class="mut">Yok.</span>'}</p></div>`}
+ <p><b>Elle eklenenler</b></p><p>${L.map(x=>`<button class="ad" data-act="ksil" data-ad="${esc(x.ad)}" data-k="${x.d}" title="Kaldır">${tr(x.d).slice(0,5)} ${esc(x.ad)} · ${EKT[x.v].replace('Kumkapı ','')} ×</button>`).join('')||'<span class="mut">Yok.</span>'}</p></div>`}
 // İzinli ya da gemide olan gün hiç yazılmaz; hafta izni ve vardiya çıkışı için ikinci onay istenir
 function kumEkle(){const p=IZN.find(x=>x.ad===$('eka').value),v=$('ekt').value,a=$('ek1').value,z=$('ek2').value||a;EKM='';
  if(!p||!a||a<REF||z<a||z>add(a,30)){EKO='';EKM='Eklenmedi: kişi ve geçerli bir tarih seç (en fazla 31 gün).';return}
@@ -399,7 +399,7 @@ function izinSec(id){const z=IZIN[id],s=z&&SAB.find(x=>x.ad===z.ad);if(!s)return
  return h}
 function izKod(p,d){const a=atanan(p.ad,d);if(a)return a.gemi+' '+AD[a.v];const k=durum(p,d);
  if(k==='gunduz')return TATIL.includes(d)?'Resmi tatil':'8-5';if(k==='gemide')return p.ov[d]||'Gemide';
- return {gece:'Gece',vc:'Çıkış',hi:'Hafta izni',izin:'İzin',sabahn:'Sabah nöbeti',tersane:'Tersane',m24:'24 saat',tatil:'Resmi tatil',elle:'Elle',yok:'—'}[k]}
+ return {gece:'Gece',vc:'Çıkış',hi:'Hafta izni',izin:'İzin',sabahn:'Kumkapı sabah nöbeti',tersane:'Tersane',m24:'24 saat',tatil:'Resmi tatil',elle:'Elle',yok:'—'}[k]}
 const kodAd=(ad,d)=>{const s=SAB.find(x=>x.ad===ad);if(s)return sabKod(s,d);const p=IZN.find(x=>x.ad===ad);return p?izKod(p,d):'—'};
 function cizelge(){const G=[];for(let d=CB;d<=CE&&G.length<62;d=add(d,1))G.push(d);const f=BIG(CA).trim(),R=[];
  if(CF!=='izinci')SAB.filter(s=>s.ad).slice().sort((a,b)=>a.gemi.localeCompare(b.gemi,'tr')||a.grup-b.grup||b.unvan.localeCompare(a.unvan)).forEach(s=>R.push([s.ad,s.gemi,s.unvan,()=>G.map(d=>kodAd(esle(d,s.ad),d))]));
@@ -458,7 +458,7 @@ function fisGunu(p,d){const L=tum().filter(a=>a.d===d&&esle(d,a.kisi)===p.ad);
  if(k==='hi')return{tur:'hi',saat:0,mesai:'Hafta tatili',not:''};
  if(k==='izin')return{tur:'izin',saat:0,mesai:'İzinli',not:(izinKaydi(esle(d,p.ad),d)||{}).neden||''};
  if(k==='tatil')return{tur:'tatil',saat:0,mesai:'Resmi tatil',not:''};
- return{tur:'bos',saat:0,mesai:'Boş',not:{vc:'Vardiya çıkışı',gunduz:'Kumkapı 8-5',gece:'Kumkapı akşam nöbeti',sabahn:'Sabah nöbeti',tersane:'Tersane nöbeti',m24:'24 saat',gemide:p.ov[d]||''}[k]||''}}
+ return{tur:'bos',saat:0,mesai:'Boş',not:{vc:'Vardiya çıkışı',gunduz:'Kumkapı 8-5',gece:'Kumkapı akşam nöbeti',sabahn:'Kumkapı sabah nöbeti',tersane:'Tersane nöbeti',m24:'24 saat',gemide:p.ov[d]||''}[k]||''}}
 function fis(p,m){const G=ayGunleri(m).map(d=>({d,...fisGunu(p,d)})),say=t=>G.filter(x=>x.tur===t).length,top=f=>G.filter(f).reduce((t,x)=>t+x.saat,0);
  const T=top(()=>true),gemi=top(x=>x.tur==='gorev'),nobet=top(x=>x.tur==='nobet'),oldu=top(x=>x.d<=bugun());
  return{G,T,gemi,nobet,oldu,ozet:'Tahmini ay mesaisi '+sy(T)+' saat (gemi '+sy(gemi)+' + Kumkapı nöbeti '+sy(nobet)+') · bugün dahil '+sy(oldu)+', kalan günlerde '+sy(T-oldu)+' saat · '+say('gorev')+' gün gemi · '+say('nobet')+' gün nöbet · '+say('bos')+' gün boş · '+say('hi')+' gün hafta tatili · '+say('izin')+' gün izin · '+say('tatil')+' gün resmi tatil'}}
@@ -478,7 +478,7 @@ function gunluk(d){const b=BOS;BOS=true;const N2=Object.fromEntries(ihtiyac(d).m
   koy(v,s.gemi,s.unvan,!s.ad?dolu(id,'BOŞ KADRO'):leave(esle(d,s.ad),d)?dolu(id,'AÇIK ('+esle(d,s.ad)+' izinli)'):esle(d,s.ad))});
  IZN.forEach(p=>{const e=excelGorev(p,d);if(e&&!atanan(p.ad,d))koy(e.v,e.gemi,p.unvan||'Gemici',esle(d,p.ad)+' (Excel kaydı)')});
  Object.values(N2).filter(n=>n.gemi==='BAYKUŞ'&&(n.v==='GECE'||wd(d)===0)).forEach(n=>koy(n.v,n.gemi,n.unvan,dolu(n.id,'AÇIK')));
- const S=[['KUMKAPI 8-5','gunduz'],['KUMKAPI AKŞAM NÖBETİ','gece'],['SABAH NÖBETİ','sabahn'],['TERSANE NÖBETİ','tersane']].map(([ad,k])=>[ad,IZN.filter(p=>!atanan(p.ad,d)&&durum(p,d)===k&&!(k==='gunduz'&&TATIL.includes(d)&&p.ov[d]!=='8-5')).map(p=>esle(d,p.ad))]);
+ const S=[['KUMKAPI 8-5','gunduz'],['KUMKAPI AKŞAM NÖBETİ','gece'],['KUMKAPI SABAH NÖBETİ','sabahn'],['TERSANE NÖBETİ','tersane']].map(([ad,k])=>[ad,IZN.filter(p=>!atanan(p.ad,d)&&durum(p,d)===k&&!(k==='gunduz'&&TATIL.includes(d)&&p.ov[d]!=='8-5')).map(p=>esle(d,p.ad))]);
  return{V,S}}
 function metin(d){const{V,S}=gunluk(d);let t=`*NÖBET LİSTESİ ${tr(d)} ${GUN[wd(d)]}*\n`;
  for(const v of['SABAH','GECE']){t+=`\n*${v}*\n`;Object.keys(V[v]).sort((a,b)=>a.localeCompare(b,'tr')).forEach(g=>{t+=`${g}\n`;['Kaptan','Gemici'].forEach(u=>V[v][g][u]&&(t+=`  ${u}: ${V[v][g][u].join(', ')}\n`))})}
